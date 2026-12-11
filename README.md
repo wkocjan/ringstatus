@@ -31,8 +31,6 @@ open /Applications/RingStatus.app
 
 You need macOS 14 or later and Swift 6 (Xcode 16 or later, or its Command Line Tools). Without a code signing identity the build is signed ad hoc, so macOS asks again for Keychain access after each rebuild. Then click the ring in the menu bar and sign in with Oura.
 
-The Oura app behind Ring Status is still in Oura's review, so for now only 10 accounts can sign in.
-
 ## App
 
 - SwiftUI `MenuBarExtra`, Swift package target `RingStatus` in `Sources/RingStatus/`.
