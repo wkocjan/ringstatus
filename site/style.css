@@ -1,0 +1,335 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0b0d;
+  --text: #f5f5f7;
+  --text-secondary: #a1a1a8;
+  --text-tertiary: #86868d;
+  --hairline: rgba(255, 255, 255, 0.1);
+  --accent: #ff9646;
+}
+
+* { box-sizing: border-box; }
+
+/* Keeps every page the same width whether or not it scrolls. */
+html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection { background: rgba(255, 150, 70, 0.32); color: #fff; }
+
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 1088px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Home */
+
+.hero {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 64px;
+  padding-top: 64px;
+  padding-bottom: 112px;
+}
+
+.hero img.icon { display: block; width: 76px; height: 76px; margin: 0 0 28px -7px; }
+
+.hero h1 {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: clamp(44px, 6vw, 64px);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.hero p {
+  margin: 16px 0 0;
+  max-width: 17em;
+  font-size: clamp(19px, 2.2vw, 23px);
+  line-height: 1.35;
+  color: var(--text-secondary);
+  text-wrap: balance;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  margin-top: 28px;
+  padding: 0 18px;
+  border-radius: 20px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 150, 70, 0.5);
+  text-decoration: none;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+@media (hover: hover) {
+  .cta:hover { color: var(--text); background: rgba(255, 255, 255, 0.12); }
+}
+
+.features {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding-bottom: 72px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.feature {
+  padding: 16px 16px 22px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--hairline);
+}
+
+.feature .shot { margin-bottom: 20px; border-radius: 12px; overflow: hidden; }
+
+.feature .shot img { display: block; width: 100%; height: 156px; object-fit: cover; }
+
+.feature h2 { margin: 0 6px; font-size: 17px; line-height: 1.3; font-weight: 600; }
+
+.feature p { margin: 6px 6px 0; font-size: 15px; line-height: 1.45; color: var(--text-secondary); }
+
+.features .requires {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-tertiary);
+  text-wrap: balance;
+}
+
+.desktop {
+  flex: none;
+  width: 500px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  background:
+    radial-gradient(60% 55% at 12% 18%, rgba(120, 95, 240, 0.75), transparent 70%),
+    radial-gradient(55% 50% at 96% 100%, rgba(255, 150, 70, 0.5), transparent 70%),
+    radial-gradient(60% 50% at 0% 100%, rgba(90, 200, 220, 0.45), transparent 70%),
+    #1b1640;
+}
+
+.menubar {
+  height: 26px;
+  padding: 0 12px 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+  justify-content: flex-end;
+  background: rgba(20, 16, 48, 0.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+}
+
+.extras { flex: none; display: flex; align-items: center; gap: 12px; }
+
+.item { display: flex; padding: 0 8px; border-radius: 5px; background: rgba(255, 255, 255, 0.22); }
+
+.ring { width: 16px; height: 22px; padding: 3px 0; box-sizing: border-box; }
+
+.battery {
+  position: relative;
+  width: 23px;
+  height: 11px;
+  margin-right: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 3.5px;
+  background: linear-gradient(#fff, #fff) 1px 1px / 15px 7px no-repeat;
+}
+
+.battery::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: 2.5px;
+  width: 2px;
+  height: 4px;
+  border-radius: 0 2px 2px 0;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.clock { font-variant-numeric: tabular-nums; }
+
+.panel {
+  display: block;
+  width: 300px;
+  max-width: calc(100% - 24px);
+  height: auto;
+  margin: 6px 14px 36px auto;
+  border-radius: 12px;
+  box-shadow: 0 22px 50px -8px rgba(8, 5, 30, 0.65);
+}
+
+/* Privacy, Terms */
+
+.doc { padding-top: 56px; padding-bottom: 24px; }
+
+.doc > * { max-width: 688px; }
+
+.brand {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 56px;
+  font-weight: 600;
+}
+
+.brand img { width: 36px; height: 36px; margin-left: -3px; }
+
+.doc h1 { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+
+.doc h2 { margin: 40px 0 8px; font-size: 19px; line-height: 1.3; font-weight: 600; }
+
+.doc p, .doc ul { margin: 0 0 12px; color: #c7c7cc; }
+
+.doc p, .doc li { text-wrap: pretty; }
+
+.doc ul { padding-left: 1.2em; }
+
+.doc li + li { margin-top: 6px; }
+
+.doc h1 + p { margin-top: 12px; }
+
+.doc .date { margin: 8px 0 32px; font-size: 15px; color: var(--text-tertiary); }
+
+code { font: 0.88em ui-monospace, "SF Mono", Menlo, monospace; color: var(--text); }
+
+/* Footer */
+
+footer {
+  width: 100%;
+  max-width: 1088px;
+  margin: 0 auto;
+  padding: 24px 24px 28px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+footer nav { display: flex; gap: 20px; }
+
+footer a { color: inherit; text-decoration: none; padding: 6px 0; }
+
+footer span { padding: 6px 0; }
+
+footer a[aria-current] { color: var(--text); }
+
+@media (hover: hover) {
+  footer a:hover { color: var(--text); }
+}
+
+@media (max-width: 940px) {
+  .hero {
+    flex-direction: column;
+    justify-content: center;
+    gap: 44px;
+    padding-top: 56px;
+    padding-bottom: 64px;
+    text-align: center;
+  }
+  .hero img.icon { width: 64px; height: 64px; margin: 0 auto 22px; }
+  .hero p { margin-left: auto; margin-right: auto; }
+  .panel { margin: 6px auto 32px; }
+  .features { grid-template-columns: 1fr; max-width: 500px; padding-bottom: 48px; }
+  .feature:not(:nth-child(3)) { padding-top: 22px; }
+  .feature:not(:nth-child(3)) .shot { display: none; }
+  footer a { padding: 12px 0; }
+  .doc { padding-top: 40px; }
+  .brand { margin-bottom: 40px; }
+  .doc h1 { font-size: 30px; }
+  footer { flex-direction: column; align-items: center; text-align: center; gap: 0; }
+  .doc + footer { align-items: flex-start; }
+}
+
+
+/* Entrance motion: first visit only, so it can take its time. */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes settle {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+}
+
+/* The panel opens from the menu bar, like the real one. */
+@keyframes drop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+}
+
+/* Two soft blinks, as the menu bar ring does when a nudge arrives. */
+@keyframes blink {
+  25%, 75% { opacity: 0.35; }
+  0%, 50%, 100% { opacity: 1; }
+}
+
+.hero > div:first-child > * { animation: rise 500ms var(--ease-out) both; }
+.hero > div:first-child > :nth-child(2) { animation-delay: 50ms; }
+.hero > div:first-child > :nth-child(3) { animation-delay: 100ms; }
+.hero > div:first-child > :nth-child(4) { animation-delay: 150ms; }
+
+.desktop { animation: settle 600ms var(--ease-out) both; }
+
+/* The ring blinks first, then the panel opens, as in the app. */
+.menubar .ring { animation: blink 500ms ease 100ms; }
+
+.panel { transform-origin: top right; animation: drop 350ms var(--ease-out) 450ms both; }
+
+/* Tiles rise once as they scroll into view; without JS they are simply there. */
+.js .feature { opacity: 0; transform: translateY(16px); transition: opacity 700ms var(--ease-out), transform 700ms var(--ease-out); }
+.js .feature:nth-child(2) { transition-delay: 80ms; }
+.js .feature:nth-child(3) { transition-delay: 160ms; }
+.js .feature.is-visible { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes rise { from { opacity: 0; } }
+  @keyframes settle { from { opacity: 0; } }
+  @keyframes drop { from { opacity: 0; } }
+  .hero > div:first-child > *, .desktop, .panel { animation-duration: 300ms; animation-delay: 0ms; }
+  .menubar .ring { animation: none; }
+  .js .feature { transform: none; transition: opacity 300ms ease; }
+}

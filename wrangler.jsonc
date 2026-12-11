@@ -1,0 +1,13 @@
+{
+  "name": "ringstatus-site",
+  "account_id": "09fa204a2850c43c4ca2b2b56f5b92ee",
+  "compatibility_date": "2026-12-01",
+  "main": "worker/index.js",
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "ringstatus.app", "custom_domain": true }],
+  "workers_dev": false
+}

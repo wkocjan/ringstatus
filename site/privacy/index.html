@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b0d">
+<title>Privacy Policy · Ring Status</title>
+<meta name="description" content="What Ring Status reads from Oura and where it is stored.">
+<link rel="icon" href="/favicon-32.png" sizes="32x32">
+<link rel="canonical" href="https://ringstatus.app/privacy/">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ring Status">
+<meta property="og:title" content="Privacy Policy · Ring Status">
+<meta property="og:description" content="What Ring Status reads from Oura and where it is stored.">
+<meta property="og:url" content="https://ringstatus.app/privacy/">
+<meta property="og:image" content="https://ringstatus.app/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ring Status: your Oura scores in the Mac menu bar.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@w_kocjan">
+<link rel="stylesheet" href="/style.css">
+  <!-- Privacy-friendly analytics by Plausible -->
+  <script async src="/analytics/script.js"></script>
+  <script>
+    window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
+    plausible.init({ endpoint: "/analytics/event" })
+  </script>
+</head>
+<body>
+<main class="doc">
+<a class="brand" href="/"><img src="/icon-152.png" alt="" width="36" height="36">Ring Status</a>
+<h1>Privacy Policy</h1>
+<p class="date">Effective December 11, 2026</p>
+<p>Ring Status is a macOS app that reads your data from Oura and shows it on your Mac. It collects nothing about you.</p>
+<h2>What the app reads</h2>
+<p>After you sign in with Oura, the app requests your daily summaries (readiness, sleep, activity, stress, resting heart rate) and your ring's battery level from the Oura API. It asks only for the <code>daily</code> and <code>ring_configuration</code> scopes.</p>
+<h2>Where your data goes</h2>
+<p>The app reads your data only from Oura (<code>api.ouraring.com</code>). Your data is not sent to the developer or to anyone else. There is no analytics, tracking or advertising.</p>
+<p>When you sign in, and regularly after that, the app renews its Oura access through <code>ringstatus.app</code>, which adds the app's Oura credentials and passes the request on to Oura. Your sign-in tokens pass through without being stored or logged, and no health data goes this way.</p>
+<p>This website counts visits with Plausible Analytics, which sets no cookies and stores no personal data.</p>
+<h2>What is stored on your Mac</h2>
+<ul>
+<li>Your Oura sign-in tokens, in the macOS Keychain.</li>
+<li>A short history of today's stress minutes, used to notice when stress rises, and your settings, in the app's preferences.</li>
+</ul>
+<p>Scores are kept in memory while the app runs and are fetched again from Oura when needed.</p>
+<h2>Deleting your data</h2>
+<p>Choose Sign Out in the app to remove your tokens and stress history. Settings stay in the app's preferences until you delete them; deleting the app alone leaves them on your Mac. You can also revoke access for Ring Status in your Oura account settings.</p>
+<h2>Contact</h2>
+<p>Questions: <a href="mailto:hello@ringstatus.app">hello@ringstatus.app</a></p>
+</main>
+<footer>
+<nav><a href="/">Home</a><a href="/privacy/" aria-current="page">Privacy</a><a href="/terms/">Terms</a><a href="https://x.com/w_kocjan" target="_blank" rel="noopener">@w_kocjan on X</a></nav>
+<span>Not affiliated with Oura.</span>
+</footer>
+</body>
+</html>

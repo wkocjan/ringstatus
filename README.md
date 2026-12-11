@@ -1,0 +1,58 @@
+# Ring Status
+
+A macOS menu bar app for the Oura ring. Your Oura scores stay one click away, and the app reminds you to move or breathe during the workday.
+
+<img src="site/panel.png" width="300" alt="Ring Status panel with Readiness 82, Sleep 84 and Activity 71, last night's sleep and resting heart rate, and today's steps, move goal and stress.">
+
+Site: https://ringstatus.app
+
+## What it does
+
+- **Scores:** readiness, sleep and activity, each with a 7-day trend.
+- **Last night:** sleep time and resting heart rate.
+- **Today:** steps, move goal progress and how stressful the day has been.
+- **Ring battery:** shown in the panel, and the menu bar icon warns you when it runs low.
+- **Move nudge:** after 50 minutes of sitting, it suggests 10 squats, 10 push-ups or a 30-second plank.
+- **Breathe nudge:** when Oura records 30 minutes of new stress within an hour, it offers a guided one-minute breathing break.
+- The menu bar ring turns orange when a nudge is waiting. Notifications appear only while you are at the Mac.
+- It turns on Open at Login after the first sign-in; switch it off in the gear menu.
+
+Your health data goes from Oura straight to your Mac. Only sign-in tokens pass through the relay at ringstatus.app, which adds the app's client secret and stores nothing. Details: https://ringstatus.app/privacy/
+
+## Install
+
+A DMG is coming. For now, build it from source:
+
+```sh
+./build.sh
+ditto build/RingStatus.app /Applications/RingStatus.app
+open /Applications/RingStatus.app
+```
+
+You need macOS 14 or later and Swift 6 (Xcode 16 or later, or its Command Line Tools). Without a code signing identity the build is signed ad hoc, so macOS asks again for Keychain access after each rebuild. Then click the ring in the menu bar and sign in with Oura.
+
+The Oura app behind Ring Status is still in Oura's review, so for now only 10 accounts can sign in.
+
+## App
+
+- SwiftUI `MenuBarExtra`, Swift package target `RingStatus` in `Sources/RingStatus/`.
+- Sign-in is OAuth with PKCE. `oura.env` holds the Oura client ID and the token relay URL; `build.sh` bakes them into Info.plist. The client secret lives only in the site Worker (`worker/index.js`), which serves `https://ringstatus.app/oauth/token`.
+- Reinstall after a build: `pkill -x RingStatus; rm -rf /Applications/RingStatus.app && ditto build/RingStatus.app /Applications/RingStatus.app && open /Applications/RingStatus.app`
+- Tests: `swift test`.
+- Screenshots and states without the network: `Sources/RingStatus/TestHooks.swift` (`RINGSTATUS_FIXTURE`, `RINGSTATUS_SNAPSHOT`, …).
+
+## Use your own Oura app
+
+1. Create an app at https://developer.ouraring.com/applications with the redirect URI `app.ringstatus://oauth/callback` and the scopes Daily and Ring Configuration.
+2. Deploy your own copy of the Worker: set `name`, `account_id` and `routes` in `wrangler.jsonc`, run `npx wrangler deploy`, then add the secrets `OURA_CLIENT_ID` and `OURA_CLIENT_SECRET` (see Site).
+3. Put your client ID and your Worker's `/oauth/token` URL in `oura.env`, then run `./build.sh`.
+
+## Site
+
+- Plain HTML and one CSS file in `site/`, no build step. `worker/index.js` serves it, plus the token relay and the Plausible event relay. On ringstatus.app a Cloudflare WAF rule keeps bots off the event relay; it is set in the dashboard, not in this repo.
+- Deploy from this folder: `npx wrangler deploy` (config in `wrangler.jsonc`).
+- Worker secrets `OURA_CLIENT_ID` and `OURA_CLIENT_SECRET`: `set -a; . ./oauth-client.env; set +a; printf %s "$OURA_CLIENT_SECRET" | npx wrangler secret put OURA_CLIENT_SECRET` (same for the ID). `oauth-client.env` is gitignored and only used for this.
+
+## License
+
+MIT, see `LICENSE`.
