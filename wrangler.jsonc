@@ -6,8 +6,12 @@
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",
+    "run_worker_first": true,
     "not_found_handling": "404-page"
   },
-  "routes": [{ "pattern": "ringstatus.app", "custom_domain": true }],
+  "routes": [
+    { "pattern": "ringstatus.app", "custom_domain": true },
+    { "pattern": "www.ringstatus.app", "custom_domain": true }
+  ],
   "workers_dev": false
 }
