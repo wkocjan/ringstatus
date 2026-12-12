@@ -42,20 +42,32 @@ main {
 
 /* Home */
 
-.hero {
+/* One screen on a laptop: the intro and the panel on top, the three features below. */
+.bento {
   max-width: 1040px;
   margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 64px;
-  padding-top: 64px;
-  padding-bottom: 112px;
+  padding: 24px 0 16px;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 16px;
 }
 
-.hero img.icon { display: block; width: 76px; height: 76px; margin: 0 0 28px -7px; }
+.intro {
+  grid-column: span 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px;
+  border-radius: 20px;
+  border: 1px solid var(--hairline);
+  background:
+    radial-gradient(90% 70% at 0% 100%, rgba(255, 150, 70, 0.16), transparent 70%),
+    rgba(255, 255, 255, 0.03);
+}
 
-.hero h1 {
+.intro img.icon { display: block; width: 68px; height: 68px; margin: 0 0 24px -6px; }
+
+.intro h1 {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-size: clamp(44px, 6vw, 64px);
@@ -64,7 +76,7 @@ main {
   letter-spacing: -0.025em;
 }
 
-.hero p {
+.intro p {
   margin: 16px 0 0;
   max-width: 17em;
   font-size: clamp(19px, 2.2vw, 23px);
@@ -147,17 +159,9 @@ main {
   .cta:hover { background: #ffa961; }
 }
 
-.features {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding-bottom: 72px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
-
 .feature {
-  padding: 18px 18px 24px;
+  grid-column: span 2;
+  padding: 18px 18px 22px;
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--hairline);
@@ -168,7 +172,7 @@ main {
   place-items: center;
   width: 40px;
   height: 40px;
-  margin: 6px 6px 18px;
+  margin: 6px 6px 16px;
   border-radius: 12px;
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 14%, transparent);
@@ -182,11 +186,9 @@ main {
 
 
 .desktop {
-  flex: none;
-  width: 500px;
-  max-width: 100%;
+  grid-column: span 3;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 20px;
   background:
     radial-gradient(60% 55% at 12% 18%, rgba(120, 95, 240, 0.75), transparent 70%),
     radial-gradient(55% 50% at 96% 100%, rgba(255, 150, 70, 0.5), transparent 70%),
@@ -245,7 +247,7 @@ main {
   width: 300px;
   max-width: calc(100% - 24px);
   height: auto;
-  margin: 6px 14px 36px auto;
+  margin: 6px 24px 22px auto;
   border-radius: 12px;
   box-shadow: 0 22px 50px -8px rgba(8, 5, 30, 0.65);
 }
@@ -315,20 +317,14 @@ footer a.icon { display: inline-flex; align-items: center; }
 }
 
 @media (max-width: 940px) {
-  .hero {
-    flex-direction: column;
-    justify-content: center;
-    gap: 44px;
-    padding-top: 56px;
-    padding-bottom: 64px;
-    text-align: center;
-  }
-  .hero img.icon { width: 64px; height: 64px; margin: 0 auto 22px; }
-  .hero p { margin-left: auto; margin-right: auto; }
+  .bento { grid-template-columns: 1fr; max-width: 520px; padding: 20px 0 32px; gap: 12px; }
+  .intro, .desktop, .feature { grid-column: auto; }
+  .intro { padding: 40px 24px; text-align: center; }
+  .intro img.icon { width: 64px; height: 64px; margin: 0 auto 22px; }
+  .intro p { margin-left: auto; margin-right: auto; }
   .get { justify-content: center; }
   .req .tip { left: auto; right: -8px; transform: none; }
   .panel { margin: 6px auto 32px; }
-  .features { grid-template-columns: 1fr; max-width: 500px; padding-bottom: 48px; }
   footer a { padding: 12px 0; }
   .doc { padding-top: 40px; }
   .brand { margin-bottom: 40px; }
@@ -363,10 +359,10 @@ footer a.icon { display: inline-flex; align-items: center; }
   0%, 50%, 100% { opacity: 1; }
 }
 
-.hero > div:first-child > * { animation: rise 500ms var(--ease-out) both; }
-.hero > div:first-child > :nth-child(2) { animation-delay: 50ms; }
-.hero > div:first-child > :nth-child(3) { animation-delay: 100ms; }
-.hero > div:first-child > :nth-child(4) { animation-delay: 150ms; }
+.intro > * { animation: rise 500ms var(--ease-out) both; }
+.intro > :nth-child(2) { animation-delay: 50ms; }
+.intro > :nth-child(3) { animation-delay: 100ms; }
+.intro > :nth-child(4) { animation-delay: 150ms; }
 
 .desktop { animation: settle 600ms var(--ease-out) both; }
 
@@ -385,7 +381,7 @@ footer a.icon { display: inline-flex; align-items: center; }
   @keyframes rise { from { opacity: 0; } }
   @keyframes settle { from { opacity: 0; } }
   @keyframes drop { from { opacity: 0; } }
-  .hero > div:first-child > *, .desktop, .panel { animation-duration: 300ms; animation-delay: 0ms; }
+  .intro > *, .desktop, .panel { animation-duration: 300ms; animation-delay: 0ms; }
   .menubar .ring { animation: none; }
   .js .feature { transform: none; transition: opacity 300ms ease; }
 }
