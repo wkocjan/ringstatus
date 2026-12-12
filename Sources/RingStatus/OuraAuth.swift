@@ -111,14 +111,7 @@ final class OuraAuth: NSObject {
         }
         guard (200..<300).contains(status) else {
             NSLog("RingStatus token exchange (%@) failed: HTTP %d", grant, status)
-            // Only a refused refresh token means the sign-in is gone (Oura answers invalid_request for an unknown one);
-            // invalid_client and relay errors must not drop it.
-            struct Failure: Decodable { let error: String }
-            let code = try? JSONDecoder().decode(Failure.self, from: data).error
-            if grant == "refresh_token", code == "invalid_grant" || code == "invalid_request" {
-                throw OuraError.signedOut
-            }
-            throw OuraError.http(status)
+            throw Self.isRevokedRefresh(grant: grant, body: data) ? OuraError.signedOut : OuraError.http(status)
         }
         struct Body: Decodable {
             let access_token: String
@@ -152,6 +145,14 @@ final class OuraAuth: NSObject {
         let (data, status) = try await load(request)
         guard (200..<300).contains(status) else { throw OuraError.http(status) }
         return data
+    }
+
+    /// Only a refused refresh token means the sign-in is gone (Oura answers invalid_request for an unknown one);
+    /// invalid_client and relay errors must not drop it.
+    nonisolated static func isRevokedRefresh(grant: String, body: Data) -> Bool {
+        struct Failure: Decodable { let error: String }
+        let code = try? JSONDecoder().decode(Failure.self, from: body).error
+        return grant == "refresh_token" && (code == "invalid_grant" || code == "invalid_request")
     }
 
     private static func load(_ request: URLRequest) async throws -> (Data, Int) {

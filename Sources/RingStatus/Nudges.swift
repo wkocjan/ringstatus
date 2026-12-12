@@ -52,7 +52,7 @@ enum Nudge: Equatable {
 
     /// Minutes since the last real break at the end of today's 5-minute activity classes,
     /// when they reach up to the last 20 minutes and the ring was worn.
-    private static func stillness(classes: String?, start: Date?, now: Date = .now) -> Nudge? {
+    static func stillness(classes: String?, start: Date?, now: Date = .now) -> Nudge? {
         guard let classes, let start, !classes.isEmpty else { return nil }
         let dataEnd = start.addingTimeInterval(Double(classes.count) * 300)
         // The block in progress can end a few minutes ahead; anything further means the clock is off.

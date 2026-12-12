@@ -62,7 +62,7 @@ final class OuraStore {
     private let auth = OuraAuth()
     private var timer: Timer?
     private var observesWake = false
-    private static let maxAge: TimeInterval = 5 * 60
+    nonisolated private static let maxAge: TimeInterval = 5 * 60
     private static let breathSeconds = TestHooks.breathLength ?? 60
 
     func start() {
@@ -131,9 +131,9 @@ final class OuraStore {
     }
 
     /// Loaded today, within `maxAge`, and not in the future after a clock change.
-    private static func isCurrent(_ updatedAt: Date) -> Bool {
-        let age = Date().timeIntervalSince(updatedAt)
-        return age >= 0 && age < maxAge && Calendar.current.isDateInToday(updatedAt)
+    nonisolated static func isCurrent(_ updatedAt: Date, now: Date = .now) -> Bool {
+        let age = now.timeIntervalSince(updatedAt)
+        return age >= 0 && age < maxAge && Calendar.current.isDate(updatedAt, inSameDayAs: now)
     }
 
     func signIn() {

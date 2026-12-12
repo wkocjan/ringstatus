@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import RingStatus
 
@@ -52,5 +53,62 @@ import Testing
     @Test func countdown() {
         #expect(Format.countdown(65) == "1:05")
         #expect(Format.countdown(27.2) == "0:28")
+    }
+}
+
+@Suite struct StillnessTimingTests {
+    let start = Date(timeIntervalSince1970: 1_000_000)
+    let classes = String(repeating: "2", count: 12)
+
+    @Test func recentDataNudges() {
+        let now = start.addingTimeInterval(12 * 300 + 5 * 60)
+        #expect(Nudge.stillness(classes: classes, start: start, now: now) == .move(minutes: 60))
+    }
+
+    @Test func staleDataIsIgnored() {
+        let now = start.addingTimeInterval(12 * 300 + 25 * 60)
+        #expect(Nudge.stillness(classes: classes, start: start, now: now) == nil)
+    }
+
+    @Test func dataFromTheFutureIsIgnored() {
+        let now = start.addingTimeInterval(12 * 300 - 30 * 60)
+        #expect(Nudge.stillness(classes: classes, start: start, now: now) == nil)
+    }
+}
+
+@Suite struct TokenRefreshTests {
+    func body(_ error: String) -> Data { Data(#"{"error": "\#(error)"}"#.utf8) }
+
+    @Test func refusedRefreshTokenSignsOut() {
+        #expect(OuraAuth.isRevokedRefresh(grant: "refresh_token", body: body("invalid_grant")))
+        #expect(OuraAuth.isRevokedRefresh(grant: "refresh_token", body: body("invalid_request")))
+    }
+
+    @Test func relayOrClientErrorsKeepTheSignIn() {
+        #expect(!OuraAuth.isRevokedRefresh(grant: "refresh_token", body: body("invalid_client")))
+        #expect(!OuraAuth.isRevokedRefresh(grant: "refresh_token", body: Data("<html>Bad gateway</html>".utf8)))
+        #expect(!OuraAuth.isRevokedRefresh(grant: "refresh_token", body: Data()))
+        #expect(!OuraAuth.isRevokedRefresh(grant: "authorization_code", body: body("invalid_grant")))
+    }
+}
+
+@Suite struct FreshnessTests {
+    let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!
+
+    @Test func recentLoadIsCurrent() {
+        #expect(OuraStore.isCurrent(now.addingTimeInterval(-60), now: now))
+    }
+
+    @Test func oldLoadIsNotCurrent() {
+        #expect(!OuraStore.isCurrent(now.addingTimeInterval(-10 * 60), now: now))
+    }
+
+    @Test func loadFromTheFutureIsNotCurrent() {
+        #expect(!OuraStore.isCurrent(now.addingTimeInterval(60), now: now))
+    }
+
+    @Test func loadBeforeMidnightIsNotCurrentAfterIt() {
+        let midnight = Calendar.current.startOfDay(for: now)
+        #expect(!OuraStore.isCurrent(midnight.addingTimeInterval(-60), now: midnight.addingTimeInterval(60)))
     }
 }
