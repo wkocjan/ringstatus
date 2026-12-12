@@ -111,10 +111,11 @@ final class OuraAuth: NSObject {
         }
         guard (200..<300).contains(status) else {
             NSLog("RingStatus token exchange (%@) failed: HTTP %d", grant, status)
-            // Only a refused grant means the sign-in is gone; a relay or client problem must not drop the refresh token.
+            // Only a refused refresh token means the sign-in is gone (Oura answers invalid_request for an unknown one);
+            // invalid_client and relay errors must not drop it.
             struct Failure: Decodable { let error: String }
             let code = try? JSONDecoder().decode(Failure.self, from: data).error
-            if grant == "refresh_token", code == "invalid_grant" {
+            if grant == "refresh_token", code == "invalid_grant" || code == "invalid_request" {
                 throw OuraError.signedOut
             }
             throw OuraError.http(status)
