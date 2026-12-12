@@ -30,7 +30,7 @@ final class OuraAuth: NSObject {
     private static let redirectScheme = "app.ringstatus"
     private static let redirectURI = "\(redirectScheme)://oauth/callback"
     private static let scope = "daily ring_configuration"
-    private static let userAgent = "RingStatus/0.1"
+    private static let userAgent = "RingStatus/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")"
     nonisolated private static let unfinished = "Sign-in didn’t finish. Try again."
 
     var hasTokens: Bool { tokens != nil }
