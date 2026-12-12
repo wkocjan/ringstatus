@@ -50,7 +50,7 @@ You need Swift 6 (Xcode 16 or later, or its Command Line Tools). Without a code 
 
 ## Site
 
-- Plain HTML and one CSS file in `site/`, no build step. `worker/index.js` serves it, plus the token relay and the Plausible event relay. On ringstatus.app a Cloudflare WAF rule keeps bots off the event relay; it is set in the dashboard, not in this repo.
+- Plain HTML and one CSS file in `site/`, no build step. `worker/index.js` serves it, plus `/download` (a redirect to the latest release's DMG), the token relay and the Plausible event relay. On ringstatus.app a Cloudflare WAF rule keeps bots off the event relay; it is set in the dashboard, not in this repo.
 - Deploy from this folder: `npx wrangler deploy` (config in `wrangler.jsonc`).
 - Worker secrets `OURA_CLIENT_ID` and `OURA_CLIENT_SECRET`: `set -a; . ./oauth-client.env; set +a; printf %s "$OURA_CLIENT_SECRET" | npx wrangler secret put OURA_CLIENT_SECRET` (same for the ID). `oauth-client.env` is gitignored and only used for this.
 

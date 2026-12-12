@@ -17,4 +17,4 @@ macOS menu bar app for the Oura ring, plus its site at https://ringstatus.app. B
 
 ## Site
 
-- Plain HTML and `site/style.css`, no build step. `worker/index.js` serves `site/` plus `POST /oauth/token` (adds the client secret for the app; tokens are not stored or logged) and `POST /analytics/event` (Plausible relay).
+- Plain HTML and `site/style.css`, no build step. `worker/index.js` serves `site/` and `/download` (redirect to the latest GitHub release DMG), plus `POST /oauth/token` (adds the client secret for the app; tokens are not stored or logged) and `POST /analytics/event` (Plausible relay).
