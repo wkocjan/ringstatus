@@ -1,7 +1,7 @@
 // The hero panel as a working demo of the app: the same sample week, menus and breaks as the fixtures in OuraStore.swift.
 addEventListener("DOMContentLoaded", () => {
   const $ = (selector, root = document) => root.querySelector(selector);
-  const svg = (inner, viewBox = "0 0 24 24") => `<svg viewBox="${viewBox}" aria-hidden="true">${inner}</svg>`;
+  const svg = (inner, viewBox = "0 0 24 24", className = "") => `<svg class="${className}" viewBox="${viewBox}" aria-hidden="true">${inner}</svg>`;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const panel = $("#panel");
@@ -59,11 +59,10 @@ addEventListener("DOMContentLoaded", () => {
     spark.addEventListener("pointerleave", () => show(last));
   }
 
-  // Panel and menu. The entrance animation would hold the panel's transform, so drop it once it has run.
-  panel.addEventListener("animationend", (event) => { if (event.target === panel) panel.style.animation = "none"; });
+  // Panel and menu.
 
   const setPanelOpen = (open) => {
-    if (!open) setMenuOpen(false);
+    if (!open) { setMenuOpen(false); if (!breakView.hidden) showView(home); }
     panel.classList.toggle("is-closed", !open);
     panel.inert = !open;
     ringItem.setAttribute("aria-expanded", open);
@@ -92,22 +91,23 @@ addEventListener("DOMContentLoaded", () => {
   menu.addEventListener("keydown", (event) => {
     if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();
-    const list = event.target.closest(".menu");
-    const items = [...list.children].flatMap((child) => child.matches("button") ? [child] : child.matches(".sub") ? [child.firstElementChild] : []);
+    const items = [...event.target.closest(".menu").querySelectorAll(":scope > button, :scope > .sub > button")];
     const index = items.indexOf(event.target);
     items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
   });
 
+  let finishBreak = () => {};
   panel.addEventListener("click", (event) => {
     const control = event.target.closest("button");
     if (!control) return;
-    if (control.dataset.exercise) { setMenuOpen(false); startBreak({ exercise: control.dataset.exercise }); return; }
+    if (control.dataset.exercise) { setMenuOpen(false); startBreak(control.dataset.exercise); return; }
     switch (control.dataset.action) {
-      case "breathe": setMenuOpen(false); startBreak({ breathe: true }); break;
+      case "breathe": setMenuOpen(false); startBreak(); break;
       case "exercise-menu": control.nextElementSibling.querySelector("button").focus(); break;
       case "toggle": control.setAttribute("aria-checked", control.getAttribute("aria-checked") !== "true"); break;
       case "sign-out": setMenuOpen(false); showView(signedOut); break;
-      case "sign-in": showView(home); break;
+      case "sign-in": case "end": showView(home); break;
+      case "done": finishBreak(); break;
       case "close": setMenuOpen(false); break;
       case "quit": setPanelOpen(false); ringItem.focus(); break;
       case "dismiss": $("#now").remove(); break;
@@ -133,47 +133,50 @@ addEventListener("DOMContentLoaded", () => {
     move: ["Blood’s moving again.", "Feeling better, right?", "That counts. Nice.", "Wide awake now.", "Good one."],
   };
   const countdown = (seconds) => { const whole = Math.ceil(seconds); return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`; };
+  const chip = (label, action) => `<button type="button" class="chip" data-action="${action}">${label}</button>`;
+  const setText = (element, text) => { if (element.textContent !== text) element.textContent = text; };
 
-  function startBreak({ breathe, exercise }) {
+  // No exercise means a breathing break.
+  function startBreak(exercise) {
     showView(breakView);
-    const kind = breathe ? "breathe" : "move";
     const item = exercises[exercise];
-    const total = breathe ? 60 : item.seconds;
+    const kind = item ? "move" : "breathe";
+    const total = item ? item.seconds : 60;
     const startedAt = performance.now();
 
     breakView.innerHTML = `
-      <div class="break-run ${breathe ? "is-breathe" : "is-move"}">
+      <div class="break-run is-${kind}">
         <div class="break-symbol">
-          ${breathe ? '<i class="breath"></i><b class="breath-text">Breathe in</b>'
-            : (total ? svg('<circle cx="62" cy="62" r="59" pathLength="100"/>', "0 0 124 124").replace("<svg", '<svg class="timer"') : "")
-              + svg(item.limbs.map((points) => `<polyline points="${points}"/>`).join("") + `<circle cx="${item.head[0]}" cy="${item.head[1]}" r="2.3"/>`).replace("<svg", '<svg class="figure"')}
+          ${item
+            ? (total ? svg('<circle cx="62" cy="62" r="59" pathLength="100"/>', "0 0 124 124", "timer") : "")
+              + svg(item.limbs.map((points) => `<polyline points="${points}"/>`).join("") + `<circle cx="${item.head[0]}" cy="${item.head[1]}" r="2.3"/>`, undefined, "figure")
+            : '<i class="breath"></i><b class="breath-text">Breathe in</b>'}
         </div>
-        ${breathe ? "" : `<b class="goal">${item.goal}</b>`}
+        ${item ? `<b class="goal">${item.goal}</b>` : ""}
         ${total ? '<span class="left"></span>' : ""}
-        <div class="chips">${breathe ? '<button type="button" class="chip" data-end>Stop</button>'
-          : '<button type="button" class="chip" data-done>Done</button><button type="button" class="chip" data-end>Skip</button>'}</div>
+        <div class="chips">${item ? chip("Done", "done") + chip("Skip", "end") : chip("Stop", "end")}</div>
       </div>`;
 
     const left = $(".left", breakView), breath = $(".breath", breakView), breathText = $(".breath-text", breakView), timer = $(".timer circle", breakView);
-    let frame = 0, finished = false;
+    let frame = 0, closeTimer = 0, finished = false;
     const tick = (now) => {
       const elapsed = (now - startedAt) / 1000;
-      const remaining = total ? Math.max(0, total - elapsed) : null;
-      if (left) left.textContent = countdown(remaining);
+      const remaining = Math.max(0, total - elapsed);
+      setText(left, countdown(remaining));
       if (timer) timer.style.strokeDasharray = `${remaining / total * 100} 100`;
       if (breath) {
         const cycle = elapsed % 10, inhaling = cycle < 4;
         const progress = inhaling ? cycle / 4 : 1 - (cycle - 4) / 6;
         breath.style.transform = `scale(${reduceMotion ? 0.7 : 0.45 + 0.55 * (0.5 - Math.cos(progress * Math.PI) / 2)})`;
-        breathText.textContent = inhaling ? "Breathe in" : "Breathe out";
+        setText(breathText, inhaling ? "Breathe in" : "Breathe out");
       }
-      if (remaining === 0) { finish(); return; }
-      frame = requestAnimationFrame(tick);
+      if (remaining === 0) finishBreak();
+      else frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
+    // Rep exercises have no clock: they wait for Done.
+    if (total) frame = requestAnimationFrame(tick);
 
-    let closeTimer = 0;
-    const finish = () => {
+    finishBreak = () => {
       if (finished) return;
       finished = true;
       cancelAnimationFrame(frame);
@@ -182,20 +185,20 @@ addEventListener("DOMContentLoaded", () => {
       done.className = `break-done is-${kind}`;
       done.innerHTML = `
         <div class="done-symbol">${kind === "breathe"
-          ? '<i class="ripple spread"></i><i class="ripple big"></i><i class="ripple small"></i>' + svg('<path d="M12 0C15 6.8 24 11.2 24 22A12 12 0 0 1 0 22C0 11.2 9 6.8 12 0Z"/>', "0 0 24 34").replace("<svg", '<svg class="drop"')
-          : svg('<circle class="track" cx="31" cy="31" r="27.5"/><circle class="value" cx="31" cy="31" r="27.5" pathLength="100"/>', "0 0 62 62") + svg('<path d="M20 6 9 17l-5-5"/>').replace("<svg", '<svg class="check"')}</div>
+          ? '<i class="ripple spread"></i><i class="ripple big"></i><i class="ripple small"></i>' + svg('<path d="M12 0C15 6.8 24 11.2 24 22A12 12 0 0 1 0 22C0 11.2 9 6.8 12 0Z"/>', "0 0 24 34", "drop")
+          : svg('<circle class="track" cx="31" cy="31" r="27.5"/><circle class="value" cx="31" cy="31" r="27.5" pathLength="100"/>', "0 0 62 62") + svg('<path d="M20 6 9 17l-5-5"/>', undefined, "check")}</div>
         <b class="done-line">${lines[Math.floor(Math.random() * lines.length)]}</b>
-        <div class="chips done-continue"><button type="button" class="chip" data-end>Continue</button></div>`;
+        <div class="chips done-continue">${chip("Continue", "end")}</div>`;
       $(".break-run", breakView).classList.add("is-done");
       breakView.append(done);
       closeTimer = setTimeout(() => showView(home), 30000);
     };
-
-    breakView.onclick = (event) => {
-      if (event.target.closest("[data-done]")) finish();
-      if (event.target.closest("[data-end]")) showView(home);
+    stopBreak = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(closeTimer);
+      breakView.replaceChildren();
+      stopBreak = finishBreak = () => {};
     };
-    stopBreak = () => { cancelAnimationFrame(frame); clearTimeout(closeTimer); breakView.onclick = null; breakView.replaceChildren(); stopBreak = () => {}; };
     $(".chip", breakView).focus({ preventScroll: true });
   }
 });

@@ -218,7 +218,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 
 .extras { flex: none; display: flex; align-items: center; gap: 12px; }
 
-.item { display: flex; padding: 0 8px; border-radius: 5px; }
+.item { display: flex; padding: 0 8px; border: 0; border-radius: 5px; color: inherit; background: none; cursor: default; }
 
 .ring { width: 16px; height: 22px; padding: 3px 0; box-sizing: border-box; }
 
@@ -254,6 +254,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
   --readiness: #64d2dc;
   --sleep: #7d6cf2;
   --activity: #f4a24c;
+  --move: #ff9f0a;
   --menu-accent: #0a84ff;
   --p-text: #f2f2f4;
   --p-secondary: rgba(235, 235, 245, 0.58);
@@ -279,7 +280,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 }
 
 :where(.panel button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
-.panel svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:where(.panel svg) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .panel :focus-visible { outline: 2px solid var(--menu-accent); outline-offset: 1px; border-radius: 6px; }
 
 .p-head { display: flex; align-items: center; gap: 10px; padding: 8px; }
@@ -288,7 +289,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .p-title strong { font-size: 13px; font-weight: 600; }
 .p-sub { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--p-secondary); }
 .p-sub .dot { width: 6px; height: 6px; border-radius: 50%; background: #32d74b; }
-.p-batt { display: inline-flex; align-items: center; gap: 4px; color: #ff9f0a; font-variant-numeric: tabular-nums; }
+.p-batt { display: inline-flex; align-items: center; gap: 4px; color: var(--move); font-variant-numeric: tabular-nums; }
 .p-batt .cell { position: relative; width: 16px; height: 8px; border: 1px solid currentColor; border-radius: 2.5px; background: linear-gradient(currentColor, currentColor) 1px 1px / 3px 4px no-repeat; }
 .p-batt .cell::after { content: ""; position: absolute; right: -3px; top: 2px; width: 1.5px; height: 2px; border-radius: 0 1px 1px 0; background: currentColor; }
 .is-signed-out .p-sub, .is-signed-out .gear-wrap { display: none; }
@@ -298,7 +299,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .gear svg { width: 14px; height: 14px; stroke-width: 1.8; }
 .gear[aria-expanded="true"] { background: var(--p-fill); color: var(--p-text); }
 
-.p-divider { height: 1px; margin: 5px 8px; background: rgba(255, 255, 255, 0.08); }
+.p-divider { height: 1px; margin: 5px 8px; background: var(--p-fill); }
 
 /* Native menu: opens under the gear, kept inside the desktop. */
 .menu {
@@ -316,11 +317,10 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   font-size: 13px;
   transform-origin: top right;
-  animation: menu-in 120ms var(--ease-out);
+  animation: drop 120ms var(--ease-out);
 }
-@keyframes menu-in { from { opacity: 0; transform: scale(0.97); } }
 .menu[hidden] { display: none; }
-.menu hr { height: 1px; margin: 5px 10px; border: 0; background: rgba(255, 255, 255, 0.1); }
+.menu hr { height: 1px; margin: 5px 10px; border: 0; background: var(--hairline); }
 .menu button {
   position: relative;
   display: flex;
@@ -344,7 +344,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 /* Nudge */
 .now { padding-top: 4px; }
 .now-row { display: flex; align-items: center; gap: 10px; padding: 3px 8px; }
-.now-icon { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; color: #ff9f0a; background: rgba(255, 159, 10, 0.15); }
+.now-icon { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; color: var(--move); background: color-mix(in srgb, var(--move) 15%, transparent); }
 .now-icon svg { width: 14px; height: 14px; stroke-width: 2.6; }
 .now-icon .fill { fill: currentColor; stroke: none; }
 .now-text { flex: 1; display: flex; flex-direction: column; gap: 1px; }
@@ -359,7 +359,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .chip { height: 22px; padding: 0 8px; border-radius: 6px; background: var(--p-fill); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 @media (hover: hover) {
-  .dismiss:hover { background: rgba(255, 255, 255, 0.1); color: var(--p-text); }
+  .dismiss:hover { background: var(--hairline); color: var(--p-text); }
   .chip:hover, .row-item:hover { background: var(--menu-accent); color: #fff; }
 }
 
@@ -368,7 +368,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .score { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .score-ring { position: relative; width: 58px; height: 58px; }
 .score-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); stroke-width: 5; }
-.score-ring .track { stroke: rgba(255, 255, 255, 0.08); }
+.score-ring .track { stroke: var(--p-fill); }
 .score-ring .value { stroke: var(--tone); transition: stroke-dasharray 200ms var(--ease-out); }
 .score-ring span { position: absolute; inset: 0; display: grid; place-items: center; font: 600 17px/1 ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif; font-variant-numeric: tabular-nums; }
 .caption { font-size: 11px; font-weight: 500; transition: color 120ms ease; }
@@ -382,7 +382,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .stat { display: flex; align-items: center; gap: 8px; padding: 4px 8px; margin-top: 2px; }
 .stat svg { width: 12px; height: 12px; flex: none; margin: 0 2px; color: var(--p-secondary); stroke-width: 1.8; }
 .stat span { margin-left: auto; color: var(--p-secondary); font-variant-numeric: tabular-nums; }
-.p-body::after { content: ""; display: block; height: 6px; }
+.p-body { padding-bottom: 6px; }
 
 /* Breaks */
 .p-break { display: grid; }
@@ -395,11 +395,11 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .break-symbol { position: relative; display: grid; place-items: center; width: 140px; height: 140px; }
 .break-symbol::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 12%, transparent); }
 .is-breathe { --tone: var(--readiness); }
-.is-move { --tone: #ff9f0a; }
+.is-move { --tone: var(--move); }
 .breath { position: absolute; inset: 5px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 35%, transparent); transform: scale(0.45); }
 .breath-text { position: relative; font-size: 13px; font-weight: 500; }
-.panel .timer { position: absolute; width: 124px; height: 124px; transform: rotate(-90deg); stroke: var(--tone); stroke-width: 6; overflow: visible; }
-.panel .figure { position: relative; width: 56px; height: 56px; color: var(--tone); stroke-width: 2.6; }
+.timer { position: absolute; width: 124px; height: 124px; transform: rotate(-90deg); stroke: var(--tone); stroke-width: 6; overflow: visible; }
+.figure { position: relative; width: 56px; height: 56px; color: var(--tone); stroke-width: 2.6; }
 .figure circle { fill: currentColor; stroke: none; }
 
 .break-done { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 14px; animation: fade-in 300ms var(--ease-out); }
@@ -416,14 +416,14 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .ripple.spread { opacity: 0; animation: ripple-spread 3.2s ease-out 2s infinite; }
 @keyframes ripple-in { from { opacity: 0; transform: translateY(8px) scale(0.5); } }
 @keyframes ripple-spread { from { opacity: 0.5; transform: translateY(8px) scale(0.6); } to { opacity: 0; transform: translateY(8px) scale(1.25); } }
-.panel .drop { position: absolute; left: 50%; top: 50%; width: 24px; height: 34px; margin: -17px 0 0 -12px; fill: #785ef0; stroke: none; transform: translateY(-4px); animation: drop-fall 1.2s cubic-bezier(0.5, 0, 0.9, 0.6) both, fade-in 300ms ease-out both; }
+.drop { position: absolute; left: 50%; top: 50%; width: 24px; height: 34px; margin: -17px 0 0 -12px; fill: #785ef0; stroke: none; transform: translateY(-4px); animation: drop-fall 1.2s cubic-bezier(0.5, 0, 0.9, 0.6) both, fade-in 300ms ease-out both; }
 @keyframes drop-fall { from { transform: translateY(-48px); } }
 
 .is-move .done-symbol svg:first-child { width: 62px; height: 62px; transform: rotate(-90deg); stroke-width: 7; }
-.is-move .done-symbol .track { stroke: rgba(255, 159, 10, 0.15); }
-.is-move .done-symbol .value { stroke: #ff9f0a; stroke-dasharray: 100 100; animation: ring-close 1.2s cubic-bezier(0.65, 0, 0.35, 1) both; }
+.is-move .done-symbol .track { stroke: color-mix(in srgb, var(--move) 15%, transparent); }
+.is-move .done-symbol .value { stroke: var(--move); stroke-dasharray: 100 100; animation: ring-close 1.2s cubic-bezier(0.65, 0, 0.35, 1) both; }
 @keyframes ring-close { from { stroke-dasharray: 0 100; } }
-.panel .check { position: absolute; width: 24px; height: 24px; color: #ff9f0a; stroke-width: 3.2; animation: check-pop 400ms cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s both; }
+.check { position: absolute; width: 24px; height: 24px; color: var(--move); stroke-width: 3.2; animation: check-pop 400ms cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s both; }
 @keyframes check-pop { from { opacity: 0; transform: scale(0.6); } }
 
 /* Signed out */
@@ -431,15 +431,10 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .empty p { margin: 0; font-size: 11px; color: var(--p-secondary); }
 .dashes { display: flex; gap: 8px; }
 .dashes i { width: 26px; height: 26px; border-radius: 50%; border: 2.5px dashed color-mix(in srgb, var(--tone) 45%, transparent); }
-.dashes i:nth-child(1) { --tone: var(--readiness); }
-.dashes i:nth-child(2) { --tone: var(--sleep); }
-.dashes i:nth-child(3) { --tone: var(--activity); }
 .row-item { display: block; width: 100%; padding: 4px 8px; border-radius: 6px; text-align: left; }
 .p-signed-out { padding-bottom: 6px; }
 
-/* Menu bar item: a real button now. */
-.menubar .item { border: 0; color: inherit; font: inherit; cursor: default; background: transparent; }
-.menubar .item[aria-expanded="true"] { background: rgba(255, 255, 255, 0.22); }
+.item[aria-expanded="true"] { background: rgba(255, 255, 255, 0.22); }
 
 /* Privacy, Terms */
 
@@ -564,7 +559,7 @@ footer a.icon { display: inline-flex; align-items: center; }
 /* The ring blinks first, then the panel opens, as in the app. */
 .menubar .ring { animation: blink 500ms ease 100ms; }
 
-.panel { transform-origin: top right; animation: drop 350ms var(--ease-out) 450ms both; }
+.panel { transform-origin: top right; animation: drop 350ms var(--ease-out) 450ms backwards; }
 
 /* Tiles rise once as they scroll into view; without JS they are simply there. */
 .js .feature { opacity: 0; transform: translateY(16px); transition: opacity 700ms var(--ease-out), transform 700ms var(--ease-out); }
@@ -577,7 +572,7 @@ footer a.icon { display: inline-flex; align-items: center; }
   @keyframes settle { from { opacity: 0; } }
   @keyframes drop { from { opacity: 0; } }
   .intro > *, .desktop, .panel { animation-duration: 300ms; animation-delay: 0ms; }
-  .breath, .ripple, .drop, .check, .done-line, .done-continue, .is-move .done-symbol .value { animation: none !important; }
+  .breath, .ripple, .drop, .check, .done-line, .done-continue, .is-move .done-symbol .value { animation: none; }
   .menubar .ring { animation: none; }
   .js .feature { transform: none; transition: opacity 300ms ease; }
 }
