@@ -22,6 +22,7 @@
 <meta name="twitter:creator" content="@w_kocjan">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ring Status", "description": "Mac menu bar app for Oura Ring. Check how you slept without picking up your phone, and get a reminder to move or breathe when the workday wears you down.", "url": "https://ringstatus.app/", "image": "https://ringstatus.app/og-v3.jpg", "operatingSystem": "macOS", "applicationCategory": "HealthApplication"}</script>
 <link rel="stylesheet" href="/style.css">
+<script src="/panel.js" defer></script>
 <script>
   document.documentElement.classList.add("js");
   addEventListener("DOMContentLoaded", () => {
@@ -68,14 +69,77 @@
 </div>
 </div>
 <div class="desktop">
-<div class="menubar" aria-hidden="true">
+<div class="menubar">
 <div class="extras">
-<span class="item"><svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#ff9f0a" stroke-opacity=".3" stroke-width="2"/><path d="M8 2a6 6 0 1 1-6 6" fill="none" stroke="#ff9f0a" stroke-width="2" stroke-linecap="round"/></svg></span>
-<span class="battery"></span>
-<span class="clock">Thu 10 Dec&ensp;9:41</span>
+<button type="button" class="item" id="ring-item" aria-label="Ring Status" aria-expanded="true" aria-controls="panel"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#ff9f0a" stroke-opacity=".3" stroke-width="2"/><path d="M8 2a6 6 0 1 1-6 6" fill="none" stroke="#ff9f0a" stroke-width="2" stroke-linecap="round"/></svg></button>
+<span class="battery" aria-hidden="true"></span>
+<span class="clock" aria-hidden="true">Thu 10 Dec&ensp;9:41</span>
 </div>
 </div>
-<img class="panel" src="/panel.png?v=4" width="300" height="388" alt="Ring Status panel: Readiness 82, Sleep 84, Activity 71, last night 7h 42m sleep and 52 bpm resting heart rate, today 1,266 steps, move goal 18%, your day Stressful.">
+<section class="panel" id="panel" aria-label="Ring Status panel (demo)">
+<header class="p-head">
+<img src="/icon-152.png" alt="" width="38" height="38">
+<div class="p-title">
+<strong>Ring Status</strong>
+<span class="p-sub"><i class="dot"></i>Oura <span class="p-batt"><i class="cell"></i>14%</span></span>
+</div>
+<div class="gear-wrap">
+<button type="button" class="gear" id="gear" aria-label="Settings" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+<div class="menu" id="gear-menu" role="menu" aria-label="Settings" hidden>
+<button type="button" role="menuitem" data-action="breathe">Breathe for 1 Minute<kbd>⌘B</kbd></button>
+<div class="sub">
+<button type="button" role="menuitem" aria-haspopup="menu" data-action="exercise-menu">Exercise<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+<div class="menu" role="menu" aria-label="Exercise">
+<button type="button" role="menuitem" data-exercise="squats">10 squats</button>
+<button type="button" role="menuitem" data-exercise="pushUps">10 push-ups</button>
+<button type="button" role="menuitem" data-exercise="plank">30s plank</button>
+</div>
+</div>
+<hr>
+<button type="button" role="menuitemcheckbox" aria-checked="true" data-action="toggle">Nudge Notifications</button>
+<button type="button" role="menuitemcheckbox" aria-checked="true" data-action="toggle">Open at Login</button>
+<hr>
+<button type="button" role="menuitem" data-action="sign-out">Sign Out</button>
+<hr>
+<button type="button" role="menuitem" data-action="close">Website</button>
+<button type="button" role="menuitem" data-action="quit">Quit Ring Status<kbd>⌘Q</kbd></button>
+</div>
+</div>
+</header>
+<div class="p-divider"></div>
+<div class="p-body" id="p-body">
+<div class="now" id="now">
+<div class="now-row">
+<span class="now-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4" r="2" class="fill"/><path d="M12 8 10 14l-3 6M10 14l3.5 3 .5 4M12 8.5l-4 3M12 8.5l3.5 3.5"/></svg></span>
+<span class="now-text"><b>Time to move</b><span>Still for 1h 5m.</span></span>
+<button type="button" class="dismiss" data-action="dismiss" aria-label="Hide for an hour" title="Hide for an hour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+</div>
+<div class="chips">
+<button type="button" class="chip" data-exercise="squats">Squats</button>
+<button type="button" class="chip" data-exercise="pushUps">Push-ups</button>
+<button type="button" class="chip" data-exercise="plank">Plank</button>
+</div>
+<div class="p-divider"></div>
+</div>
+<div class="scores" id="scores"></div>
+<div class="p-divider"></div>
+<h3>Last night</h3>
+<div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Sleep<span>7h 42m</span></div>
+<div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>Resting heart rate<span>52 bpm</span></div>
+<div class="p-divider"></div>
+<h3>Today</h3>
+<div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/></svg>Steps<span>1,266</span></div>
+<div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>Move goal<span>18%</span></div>
+<div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Your day<span>Stressful</span></div>
+</div>
+<div class="p-break" id="p-break" hidden></div>
+<div class="p-signed-out" id="p-signed-out" hidden>
+<div class="empty"><span class="dashes"><i></i><i></i><i></i></span><p>Your readiness, sleep and activity scores will show up here.</p></div>
+<div class="p-divider"></div>
+<button type="button" class="row-item" data-action="sign-in">Sign In with Oura…</button>
+<button type="button" class="row-item" data-action="quit">Quit Ring Status</button>
+</div>
+</section>
 </div>
 <article class="feature">
 <div class="glyph" style="--tone: #ff9646"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
