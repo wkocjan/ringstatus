@@ -43,7 +43,10 @@ main {
 /* Home */
 
 /* One screen on a laptop: the intro and the panel on top, the three features below. */
+main:has(.bento) { display: flex; flex-direction: column; justify-content: center; }
+
 .bento {
+  width: 100%;
   max-width: 1040px;
   margin: 0 auto;
   padding: 24px 0 16px;
@@ -331,6 +334,14 @@ footer a.icon { display: inline-flex; align-items: center; }
   .doc h1 { font-size: 30px; }
   footer { flex-direction: column; align-items: center; text-align: center; gap: 0; }
   .doc + footer { align-items: flex-start; }
+}
+
+/* On a phone the intro sits on the page, not in a card, so the panel shows on the first screen. */
+@media (max-width: 600px) {
+  .intro { padding: 28px 0 16px; border: 0; background: none; }
+  .intro img.icon { width: 56px; height: 56px; margin-bottom: 18px; }
+  .intro p { font-size: 18px; }
+  .get { margin-top: 22px; }
 }
 
 
