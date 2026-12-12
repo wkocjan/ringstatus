@@ -322,11 +322,9 @@ footer a.icon { display: inline-flex; align-items: center; }
 @media (max-width: 940px) {
   .bento { grid-template-columns: 1fr; max-width: 520px; padding: 20px 0 32px; gap: 12px; }
   .intro, .desktop, .feature { grid-column: auto; }
-  .intro { padding: 40px 24px; text-align: center; }
-  .intro img.icon { width: 64px; height: 64px; margin: 0 auto 22px; }
-  .intro p { margin-left: auto; margin-right: auto; }
-  .get { justify-content: center; }
-  .req .tip { left: auto; right: -8px; transform: none; }
+  /* Below the two-column layout the intro sits on the page, left-aligned, without a card. */
+  .intro { padding: 24px 4px 28px; border: 0; background: none; }
+  .intro img.icon { width: 64px; height: 64px; margin: 0 0 22px -6px; }
   .panel { margin: 6px auto 32px; }
   footer a { padding: 12px 0; }
   .doc { padding-top: 40px; }
@@ -336,9 +334,9 @@ footer a.icon { display: inline-flex; align-items: center; }
   .doc + footer { align-items: flex-start; }
 }
 
-/* On a phone the intro sits on the page, not in a card, so the panel shows on the first screen. */
+/* On a phone the intro is smaller, so the panel shows on the first screen. */
 @media (max-width: 600px) {
-  .intro { padding: 28px 0 16px; border: 0; background: none; }
+  .intro { padding: 28px 0 16px; }
   .intro img.icon { width: 56px; height: 56px; margin-bottom: 18px; }
   .intro p { font-size: 18px; }
   .get { margin-top: 22px; }
