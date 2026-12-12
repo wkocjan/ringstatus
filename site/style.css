@@ -108,7 +108,6 @@ main {
   background: none;
   color: var(--text-tertiary);
   cursor: help;
-  transition: color 0.15s ease;
 }
 
 .req button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -131,16 +130,16 @@ main {
   text-align: left;
   color: var(--text-secondary);
   opacity: 0;
-  transform: translate(-50%, -4px);
+  transform: translateX(-50%);
   pointer-events: none;
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition: opacity 0.15s ease;
 }
 
 .req:focus-within .tip,
-.req.open .tip { opacity: 1; transform: translate(-50%, 0); }
+.req.open .tip { opacity: 1; }
 
 @media (hover: hover) {
-  .req:hover .tip { opacity: 1; transform: translate(-50%, 0); }
+  .req:hover .tip { opacity: 1; }
   .req:hover button { color: var(--text); }
 }
 
@@ -327,8 +326,7 @@ footer a.icon { display: inline-flex; align-items: center; }
   .hero img.icon { width: 64px; height: 64px; margin: 0 auto 22px; }
   .hero p { margin-left: auto; margin-right: auto; }
   .get { justify-content: center; }
-  .req .tip { left: auto; right: -8px; transform: translateY(-4px); }
-  .req:focus-within .tip, .req.open .tip, .req:hover .tip { transform: none; }
+  .req .tip { left: auto; right: -8px; transform: none; }
   .panel { margin: 6px auto 32px; }
   .features { grid-template-columns: 1fr; max-width: 500px; padding-bottom: 48px; }
   footer a { padding: 12px 0; }
