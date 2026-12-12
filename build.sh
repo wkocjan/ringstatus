@@ -6,11 +6,15 @@ cd "$(dirname "$0")"
 
 . ./oura.env
 
-swift build -c release
+# UNIVERSAL=1 builds for Apple silicon and Intel (release.sh sets it).
+set -- -c release
+if [ "${UNIVERSAL:-0}" = 1 ]; then set -- "$@" --arch arm64 --arch x86_64; fi
+swift build "$@"
+bin=$(swift build "$@" --show-bin-path)
 app=build/RingStatus.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp .build/release/RingStatus "$app/Contents/MacOS/RingStatus"
+cp "$bin/RingStatus" "$app/Contents/MacOS/RingStatus"
 if [ -f Art/AppIcon.icns ]; then cp Art/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"; fi
 
 cat > "$app/Contents/Info.plist" <<PLIST

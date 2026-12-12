@@ -37,6 +37,7 @@ You need macOS 14 or later and Swift 6 (Xcode 16 or later, or its Command Line T
 - Sign-in is OAuth with PKCE. `oura.env` holds the Oura client ID and the token relay URL; `build.sh` bakes them into Info.plist. The client secret lives only in the site Worker (`worker/index.js`), which serves `https://ringstatus.app/oauth/token`.
 - Reinstall after a build: `pkill -x RingStatus; rm -rf /Applications/RingStatus.app && ditto build/RingStatus.app /Applications/RingStatus.app && open /Applications/RingStatus.app`
 - Tests: `swift test`.
+- Release: `./release.sh` builds a universal app, signs it with the team's cloud-managed Developer ID certificate through `xcodebuild -exportArchive`, notarizes it and packs `build/RingStatus-<version>.dmg` (art from `scripts/make-dmg-art.swift`). It needs Xcode signed in to an Apple ID with that certificate access and `brew install create-dmg`. Bump `CFBundleShortVersionString` in `build.sh` first.
 - Screenshots and states without the network: `Sources/RingStatus/TestHooks.swift` (`RINGSTATUS_FIXTURE`, `RINGSTATUS_SNAPSHOT`, …).
 
 ## Use your own Oura app
