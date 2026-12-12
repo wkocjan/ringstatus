@@ -1,4 +1,4 @@
-// Serves the site (www redirects to the apex), plus relays:
+// Serves the site (www redirects to the apex) and /download (the latest DMG on GitHub Releases), plus relays:
 // /oauth/token adds the Oura client secret to the app's token requests so the app never ships it; tokens are not stored or logged.
 // /analytics/script.js and /analytics/event proxy Plausible at the PLAUSIBLE_SCRIPT_URL secret; without it there is no analytics.
 
@@ -15,6 +15,7 @@ export default {
       url.protocol = "https:";
       return Response.redirect(url, 301);
     }
+    if (url.pathname === "/download") return Response.redirect("https://github.com/wkocjan/ringstatus/releases/latest/download/RingStatus.dmg", 302);
     if (url.pathname === "/oauth/token") return relayToken(request, env);
     if (url.pathname === "/analytics/script.js") return analyticsScript(env);
     if (url.pathname === "/analytics/event") return relayAnalytics(request, url, env);

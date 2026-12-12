@@ -21,7 +21,9 @@ Your health data goes from Oura straight to your Mac. Only sign-in tokens pass t
 
 ## Install
 
-A DMG is coming. For now, build it from source:
+Download the DMG from https://ringstatus.app/download (the latest [release](https://github.com/wkocjan/ringstatus/releases/latest)), open it and drag Ring Status to Applications. It is signed and notarized, and runs on Apple silicon and Intel Macs with macOS 14 or later. Then click the ring in the menu bar and sign in with Oura.
+
+To build it from source instead:
 
 ```sh
 ./build.sh
@@ -29,7 +31,7 @@ ditto build/RingStatus.app /Applications/RingStatus.app
 open /Applications/RingStatus.app
 ```
 
-You need macOS 14 or later and Swift 6 (Xcode 16 or later, or its Command Line Tools). Without a code signing identity the build is signed ad hoc, so macOS asks again for Keychain access after each rebuild. Then click the ring in the menu bar and sign in with Oura.
+You need Swift 6 (Xcode 16 or later, or its Command Line Tools). Without a code signing identity the build is signed ad hoc, so macOS asks again for Keychain access after each rebuild.
 
 ## App
 
@@ -37,7 +39,7 @@ You need macOS 14 or later and Swift 6 (Xcode 16 or later, or its Command Line T
 - Sign-in is OAuth with PKCE. `oura.env` holds the Oura client ID and the token relay URL; `build.sh` bakes them into Info.plist. The client secret lives only in the site Worker (`worker/index.js`), which serves `https://ringstatus.app/oauth/token`.
 - Reinstall after a build: `pkill -x RingStatus; rm -rf /Applications/RingStatus.app && ditto build/RingStatus.app /Applications/RingStatus.app && open /Applications/RingStatus.app`
 - Tests: `swift test`.
-- Release: `./release.sh` builds a universal app, signs it with the team's cloud-managed Developer ID certificate through `xcodebuild -exportArchive`, notarizes it and packs `build/RingStatus-<version>.dmg` (art from `scripts/make-dmg-art.swift`). It needs Xcode signed in to an Apple ID with that certificate access and `brew install create-dmg`. Bump `CFBundleShortVersionString` in `build.sh` first.
+- Release: `./release.sh` builds a universal app, signs it with the team's cloud-managed Developer ID certificate through `xcodebuild -exportArchive`, notarizes it and packs `build/RingStatus-<version>.dmg` (art from `scripts/make-dmg-art.swift`). It needs Xcode signed in to an Apple ID with that certificate access and `brew install create-dmg`. Bump `CFBundleShortVersionString` in `build.sh` first, then publish it: `cp build/RingStatus-<version>.dmg build/RingStatus.dmg && gh release create v<version> build/RingStatus.dmg` (the site's /download points at the latest release's `RingStatus.dmg`).
 - Screenshots and states without the network: `Sources/RingStatus/TestHooks.swift` (`RINGSTATUS_FIXTURE`, `RINGSTATUS_SNAPSHOT`, …).
 
 ## Use your own Oura app
