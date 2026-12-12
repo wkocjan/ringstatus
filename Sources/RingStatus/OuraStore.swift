@@ -56,7 +56,8 @@ final class OuraStore {
     private(set) var updatedAt: Date?
     private(set) var isSigningIn = false
     private(set) var signInError: String?
-    private var isRefreshing = false
+    /// The sign-in session a refresh is running for; a new account doesn't wait for the old one's.
+    private var refreshingSession: Int?
 
     private let auth = OuraAuth()
     private var timer: Timer?
@@ -88,26 +89,51 @@ final class OuraStore {
     }
 
     func refresh(force: Bool = false) async {
-        guard TestHooks.fixture == nil, auth.hasTokens, !isRefreshing else { return }
-        if !force, let updatedAt, Date().timeIntervalSince(updatedAt) < Self.maxAge { return }
-        isRefreshing = true
-        defer { isRefreshing = false }
+        let session = auth.session
+        guard TestHooks.fixture == nil, auth.hasTokens, refreshingSession != session else { return }
+        if !force, let updatedAt, Self.isCurrent(updatedAt) { return }
+        refreshingSession = session
+        defer { if refreshingSession == session { refreshingSession = nil } }
+        dropIfFromAnotherDay()
         if snapshot == nil { phase = .loading }
+        let day = Calendar.current.startOfDay(for: .now)
         do {
             var fresh = try await OuraAPI(auth: auth).snapshot()
-            guard auth.hasTokens else { return }
+            // Results for an account that has since signed out are dropped.
+            guard auth.session == session, auth.hasTokens else { return }
+            guard Calendar.current.startOfDay(for: .now) == day else {
+                // Midnight passed while loading: these are yesterday's numbers.
+                Task { await refresh(force: true) }
+                return
+            }
             fresh.nudges = Nudge.current(for: fresh)
             snapshot = fresh
             updatedAt = Date()
             NudgeNotifier.update(fresh.nudges)
             phase = .loaded
         } catch OuraError.signedOut {
-            signOut()
+            if auth.session == session { signOut() }
         } catch {
+            guard auth.session == session, auth.hasTokens else { return }
+            dropIfFromAnotherDay()
             // Scores already on screen stay more useful than an error.
-            if snapshot != nil || !auth.hasTokens { return }
+            if snapshot != nil { return }
             phase = .failed(Self.describe(error))
         }
+    }
+
+    /// Yesterday's steps and nudges would read as today's.
+    private func dropIfFromAnotherDay() {
+        guard let updatedAt, !Calendar.current.isDateInToday(updatedAt) else { return }
+        snapshot = nil
+        self.updatedAt = nil
+        NudgeNotifier.update([])
+    }
+
+    /// Loaded today, within `maxAge`, and not in the future after a clock change.
+    private static func isCurrent(_ updatedAt: Date) -> Bool {
+        let age = Date().timeIntervalSince(updatedAt)
+        return age >= 0 && age < maxAge && Calendar.current.isDateInToday(updatedAt)
     }
 
     func signIn() {
@@ -149,8 +175,15 @@ final class OuraStore {
     }
 
     func signOut() {
-        auth.signOut()
+        signInError = nil
+        auth.signOut { [weak self] in
+            // Shown only while still signed out; a later sign-in has replaced the tokens anyway.
+            guard let self, !self.auth.hasTokens else { return }
+            self.signInError = "Couldn’t remove your Oura sign-in from the keychain. Delete “app.ringstatus.oauth” in Keychain Access."
+        }
         StressHistory.clear()
+        NudgeSnooze.clear()
+        NudgeNotifier.reset()
         timer?.invalidate()
         timer = nil
         snapshot = nil

@@ -65,6 +65,11 @@ private struct MenuBarLabel: View {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// A sign-out right before quitting must not leave the tokens in the keychain.
+    func applicationWillTerminate(_ notification: Notification) {
+        keychainQueue.sync {}
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         NudgeNotifier.registerDefaults()

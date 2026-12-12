@@ -4,7 +4,7 @@ import UserNotifications
 
 /// Something worth doing right now, worked out from the ring's latest data.
 enum Nudge: Equatable {
-    enum Kind: String { case move, breathe }
+    enum Kind: String, CaseIterable { case move, breathe }
 
     /// Still for this many minutes in a row.
     case move(minutes: Int)
@@ -55,7 +55,9 @@ enum Nudge: Equatable {
     private static func stillness(classes: String?, start: Date?, now: Date = .now) -> Nudge? {
         guard let classes, let start, !classes.isEmpty else { return nil }
         let dataEnd = start.addingTimeInterval(Double(classes.count) * 300)
-        guard now.timeIntervalSince(dataEnd) < 20 * 60 else { return nil }
+        // The block in progress can end a few minutes ahead; anything further means the clock is off.
+        let age = now.timeIntervalSince(dataEnd)
+        guard age > -10 * 60, age < 20 * 60 else { return nil }
         let minutes = stillBlocks(in: classes) * 5
         return minutes >= 50 ? .move(minutes: minutes) : nil
     }
@@ -94,7 +96,7 @@ enum StressHistory {
         let now = Date().timeIntervalSince1970
         let today = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
         var samples = (UserDefaults.standard.array(forKey: key) as? [[Double]] ?? [])
-            .filter { $0.count == 2 && $0[0] >= today && now - $0[0] < 3 * 3600 }
+            .filter { $0.count == 2 && $0[0] >= today && $0[0] <= now && now - $0[0] < 3 * 3600 }
         let nudge = nudge(highSeconds: highSeconds, samples: samples, now: now)
         samples.append([now, Double(highSeconds)])
         UserDefaults.standard.set(samples, forKey: key)
@@ -123,11 +125,19 @@ enum NudgeSnooze {
     }
 
     static func isSnoozed(_ kind: Nudge.Kind) -> Bool {
-        Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: "snoozed.\(kind.rawValue)") < duration
+        let key = "snoozed.\(kind.rawValue)"
+        let elapsed = Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: key)
+        // A snooze from the future (clock set back) is dropped, so it can't come back later.
+        if elapsed < 0 { UserDefaults.standard.removeObject(forKey: key) }
+        return elapsed >= 0 && elapsed < duration
+    }
+
+    static func clear() {
+        for kind in Nudge.Kind.allCases { UserDefaults.standard.removeObject(forKey: "snoozed.\(kind.rawValue)") }
     }
 }
 
-/// Posts a notification when a nudge first appears, only while the user is at the Mac.
+/// Posts a notification once per nudge, while the user is at the Mac.
 @MainActor
 enum NudgeNotifier {
     static let enabledKey = "nudgeNotifications"
@@ -137,30 +147,78 @@ enum NudgeNotifier {
         UserDefaults.standard.register(defaults: [enabledKey: true])
     }
     private static let quietPeriod: TimeInterval = 60 * 60
-    private static var active: Set<Nudge.Kind> = []
+    /// Nudges in the latest snapshot.
+    private static var current: Set<Nudge.Kind> = []
+    /// Nudges already notified (or skipped for the quiet period) since they appeared.
+    private static var handled: Set<Nudge.Kind> = []
+    private static var deliveries: [Nudge.Kind: Task<Void, Never>] = [:]
 
+    private static var isEnabled: Bool { UserDefaults.standard.bool(forKey: enabledKey) }
+
+    /// A nudge that appears while the user is away or notifications are off is notified once they're back.
     static func update(_ nudges: [Nudge]) {
-        let kinds = Set(nudges.map(\.kind))
-        defer { active = kinds }
-        guard UserDefaults.standard.bool(forKey: enabledKey), isUserAtMac else { return }
-        for nudge in nudges where !active.contains(nudge.kind) {
-            let key = "lastNudge.\(nudge.kind.rawValue)"
-            guard Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: key) > quietPeriod else { continue }
-            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: key)
-            post(nudge)
+        current = Set(nudges.map(\.kind))
+        handled.formIntersection(current)
+        for kind in deliveries.keys where !current.contains(kind) { deliveries.removeValue(forKey: kind)?.cancel() }
+        guard isEnabled, isUserAtMac else { return }
+        for nudge in nudges where !handled.contains(nudge.kind) && deliveries[nudge.kind] == nil {
+            let elapsed = Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: lastKey(nudge.kind))
+            if elapsed < 0 { UserDefaults.standard.removeObject(forKey: lastKey(nudge.kind)) }
+            if elapsed >= 0, elapsed <= quietPeriod {
+                handled.insert(nudge.kind)
+                continue
+            }
+            deliveries[nudge.kind] = Task { await deliver(nudge) }
         }
     }
 
+    /// Forgets the signed-out account's nudges and takes its notifications off screen.
+    static func reset() {
+        deliveries.values.forEach { $0.cancel() }
+        deliveries = [:]
+        current = []
+        handled = []
+        Nudge.Kind.allCases.forEach { UserDefaults.standard.removeObject(forKey: lastKey($0)) }
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+    }
+
+    private static func deliver(_ nudge: Nudge) async {
+        defer { if !Task.isCancelled { deliveries[nudge.kind] = nil } }
+        let center = UNUserNotificationCenter.current()
+        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+        // The permission prompt can stay up a while; the nudge may be gone, snoozed or switched off by then.
+        guard !Task.isCancelled, isEnabled, current.contains(nudge.kind), !NudgeSnooze.isSnoozed(nudge.kind) else { return }
+        let request = request(for: nudge)
+        guard (try? await center.add(request)) != nil else { return }
+        // Signed out or the nudge ended while it was being added: take it back and record nothing.
+        guard !Task.isCancelled else {
+            center.removeDeliveredNotifications(withIdentifiers: [request.identifier])
+            return
+        }
+        handled.insert(nudge.kind)
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastKey(nudge.kind))
+    }
+
+    /// Shows a nudge right away, for the RINGSTATUS_TEST_NOTIFICATION hook.
     static func post(_ nudge: Nudge) {
         Task {
             let center = UNUserNotificationCenter.current()
             guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
-            let content = UNMutableNotificationContent()
-            content.title = nudge.title
-            content.body = nudge.detail
-            try? await center.add(UNNotificationRequest(identifier: nudge.kind.rawValue, content: content, trigger: nil))
+            try? await center.add(request(for: nudge))
         }
     }
+
+    /// Unique per delivery, so taking back a cancelled one never removes a newer one.
+    private static func request(for nudge: Nudge) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = nudge.title
+        content.body = nudge.detail
+        return UNNotificationRequest(identifier: "\(nudge.kind.rawValue).\(UUID().uuidString)", content: content, trigger: nil)
+    }
+
+    private static func lastKey(_ kind: Nudge.Kind) -> String { "lastNudge.\(kind.rawValue)" }
 
     /// Any keyboard or pointer input in the last two minutes.
     private static var isUserAtMac: Bool {

@@ -11,14 +11,20 @@ enum OuraError: Error {
     case message(String)
 }
 
+/// Keeps the app off the main thread while the keychain is slow or asks for access.
+/// A serial queue, so a sign-out's delete always lands after an earlier save; quitting waits for it.
+let keychainQueue = DispatchQueue(label: "app.ringstatus.keychain")
+
 /// Oura OAuth2: authorization code with PKCE. Token requests go to a relay (worker/index.js) that holds the client secret. Tokens live in the login keychain.
 @MainActor
 final class OuraAuth: NSObject {
     private var tokens = TokenStore.load()
     private var tokenRefresh: Task<Tokens, Error>?
     private var authSession: ASWebAuthenticationSession?
+    /// Set when the keychain refused the latest tokens; saving is retried on the next request.
+    private var unsavedTokens = false
     /// Bumped on sign-out so token responses to requests sent before it are dropped.
-    private var session = 0
+    private(set) var session = 0
 
     private static let authorizeURL = URL(string: "https://cloud.ouraring.com/oauth/authorize")!
     private static let redirectScheme = "app.ringstatus"
@@ -32,8 +38,8 @@ final class OuraAuth: NSObject {
 
     func signIn() async throws {
         guard let clientID = Client.id else { throw OuraError.missingClient }
-        let verifier = Self.randomURLSafe(48)
-        let state = Self.randomURLSafe(16)
+        let verifier = try Self.randomURLSafe(48)
+        let state = try Self.randomURLSafe(16)
         var authorize = URLComponents(url: Self.authorizeURL, resolvingAgainstBaseURL: false)!
         authorize.queryItems = [
             .init(name: "response_type", value: "code"),
@@ -58,29 +64,33 @@ final class OuraAuth: NSObject {
         ])
     }
 
-    func signOut() {
-        TokenStore.clear()
+    /// `failed` runs on the main actor if the keychain kept the tokens, so they would come back on the next launch.
+    func signOut(failed: @escaping @MainActor () -> Void) {
         tokens = nil
+        unsavedTokens = false
         session += 1
         tokenRefresh?.cancel()
         tokenRefresh = nil
+        keychainQueue.async {
+            guard !TokenStore.clear() else { return }
+            Task { @MainActor in failed() }
+        }
     }
 
-    func accessToken(forceRefresh: Bool = false) async throws -> String {
+    /// `rejected` is an access token the API just answered 401 to; it forces a refresh unless the token already changed.
+    func accessToken(replacing rejected: String? = nil) async throws -> String {
         guard let tokens else { throw OuraError.signedOut }
-        if !forceRefresh, tokens.expiresAt.timeIntervalSinceNow > 300 { return tokens.accessToken }
+        if unsavedTokens { persist(tokens) }
+        let isRejected = rejected == tokens.accessToken
+        if !isRejected, tokens.expiresAt.timeIntervalSinceNow > 300 { return tokens.accessToken }
         guard let refreshToken = tokens.refreshToken else { throw OuraError.signedOut }
         // Refresh tokens are single-use, so concurrent callers must share one exchange.
         let refresh = tokenRefresh ?? Task {
             try await exchange(["grant_type": "refresh_token", "refresh_token": refreshToken])
         }
         tokenRefresh = refresh
-        defer { tokenRefresh = nil }
-        do {
-            return try await refresh.value.accessToken
-        } catch OuraError.http(let status) where (400..<500).contains(status) && status != 429 {
-            throw OuraError.signedOut
-        }
+        defer { if tokenRefresh == refresh { tokenRefresh = nil } }
+        return try await refresh.value.accessToken
     }
 
     @discardableResult
@@ -91,12 +101,23 @@ final class OuraAuth: NSObject {
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = form.map { "\($0.key)=\(Self.formEscape($0.value))" }.joined(separator: "&").data(using: .utf8)
-        let data: Data
+        let grant = form["grant_type"] ?? ""
+        let (data, status): (Data, Int)
         do {
-            data = try await Self.send(request)
+            (data, status) = try await Self.load(request)
         } catch {
-            NSLog("RingStatus token exchange (%@) failed: %@", form["grant_type"] ?? "", String(describing: error))
+            NSLog("RingStatus token exchange (%@) failed: %@", grant, String(describing: error))
             throw error
+        }
+        guard (200..<300).contains(status) else {
+            NSLog("RingStatus token exchange (%@) failed: HTTP %d", grant, status)
+            // Only a refused grant means the sign-in is gone; a relay or client problem must not drop the refresh token.
+            struct Failure: Decodable { let error: String }
+            let code = try? JSONDecoder().decode(Failure.self, from: data).error
+            if grant == "refresh_token", code == "invalid_grant" {
+                throw OuraError.signedOut
+            }
+            throw OuraError.http(status)
         }
         struct Body: Decodable {
             let access_token: String
@@ -108,18 +129,35 @@ final class OuraAuth: NSObject {
                            refreshToken: body.refresh_token ?? tokens?.refreshToken,
                            expiresAt: Date().addingTimeInterval(body.expires_in ?? 86_400))
         guard session == started else { throw CancellationError() }
-        TokenStore.save(fresh)
         tokens = fresh
+        persist(fresh)
         return fresh
     }
 
+    /// Keeps the tokens in memory either way; if the keychain refuses them, the next request tries again.
+    private func persist(_ fresh: Tokens) {
+        unsavedTokens = false
+        let started = session
+        keychainQueue.async { [weak self] in
+            guard !TokenStore.save(fresh) else { return }
+            Task { @MainActor [weak self] in
+                guard let self, self.session == started, self.tokens?.accessToken == fresh.accessToken else { return }
+                self.unsavedTokens = true
+            }
+        }
+    }
+
     static func send(_ request: URLRequest) async throws -> Data {
+        let (data, status) = try await load(request)
+        guard (200..<300).contains(status) else { throw OuraError.http(status) }
+        return data
+    }
+
+    private static func load(_ request: URLRequest) async throws -> (Data, Int) {
         var request = request
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw OuraError.http(status) }
-        return data
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 
     private func authenticate(url: URL) async throws -> URL {
@@ -140,9 +178,10 @@ final class OuraAuth: NSObject {
         Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
     }
 
-    private static func randomURLSafe(_ bytes: Int) -> String {
+    private static func randomURLSafe(_ bytes: Int) throws -> String {
         var data = Data(count: bytes)
-        _ = data.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, bytes, $0.baseAddress!) }
+        let status = data.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, bytes, $0.baseAddress!) }
+        guard status == errSecSuccess else { throw OuraError.message(unfinished) }
         return data.base64URL
     }
 
@@ -170,7 +209,7 @@ private enum Client {
     }
 }
 
-private struct Tokens: Codable {
+private struct Tokens: Codable, Sendable {
     let accessToken: String
     let refreshToken: String?
     let expiresAt: Date
@@ -191,18 +230,24 @@ private enum TokenStore {
         return try? JSONDecoder().decode(Tokens.self, from: data)
     }
 
-    static func save(_ tokens: Tokens) {
-        guard let data = try? JSONEncoder().encode(tokens) else { return }
-        if SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecItemNotFound {
+    /// Returns false when the keychain refused the write.
+    static func save(_ tokens: Tokens) -> Bool {
+        guard let data = try? JSONEncoder().encode(tokens) else { return false }
+        var status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
             var item = query
             item[kSecValueData as String] = data
-            let status = SecItemAdd(item as CFDictionary, nil)
-            if status != errSecSuccess { NSLog("RingStatus keychain save failed: %d", status) }
+            status = SecItemAdd(item as CFDictionary, nil)
         }
+        if status != errSecSuccess { NSLog("RingStatus keychain save failed: %d", status) }
+        return status == errSecSuccess
     }
 
-    static func clear() {
-        SecItemDelete(query as CFDictionary)
+    /// Returns false when the tokens are still in the keychain.
+    static func clear() -> Bool {
+        let status = SecItemDelete(query as CFDictionary)
+        if status != errSecSuccess, status != errSecItemNotFound { NSLog("RingStatus keychain delete failed: %d", status) }
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }
 

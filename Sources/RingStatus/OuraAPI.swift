@@ -73,8 +73,8 @@ struct OuraAPI {
         let todayKey = Self.dayString(today)
         // Last night is the main sleep that ended today; naps and short rests don't count.
         let lastNight = try await periods
-            .filter { $0.day == todayKey && $0.type != "deleted" }
-            .max { ($0.type == "long_sleep" ? 1 : 0, $0.total_sleep_duration ?? 0) < ($1.type == "long_sleep" ? 1 : 0, $1.total_sleep_duration ?? 0) }
+            .filter { $0.day == todayKey && $0.type == "long_sleep" }
+            .max { ($0.total_sleep_duration ?? 0) < ($1.total_sleep_duration ?? 0) }
         let todayStress = try await stress.first { $0.day == todayKey }.flatMap { s in
             s.stress_high.map { Stress(highSeconds: $0, summary: s.day_summary) }
         }
@@ -111,12 +111,13 @@ struct OuraAPI {
         var url = URLComponents(string: "https://api.ouraring.com/v2/usercollection/\(collection)")!
         url.queryItems = query
         var request = URLRequest(url: url.url!)
-        request.setValue("Bearer \(try await auth.accessToken())", forHTTPHeaderField: "Authorization")
+        let token = try await auth.accessToken()
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let data: Data
         do {
             data = try await OuraAuth.send(request)
         } catch OuraError.http(401) {
-            request.setValue("Bearer \(try await auth.accessToken(forceRefresh: true))", forHTTPHeaderField: "Authorization")
+            request.setValue("Bearer \(try await auth.accessToken(replacing: token))", forHTTPHeaderField: "Authorization")
             data = try await OuraAuth.send(request)
         }
         return try JSONDecoder().decode(Page<T>.self, from: data).data

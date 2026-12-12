@@ -40,7 +40,10 @@ async function relayToken(request, env) {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "RingStatus-token" },
     body,
+    // A followed 307/308 would resend the client secret to wherever it points.
+    redirect: "manual",
   });
+  if (oura.status >= 300 && oura.status < 400) return Response.json({ error: "upstream_redirect" }, { status: 502 });
   return new Response(oura.body, {
     status: oura.status,
     headers: { "Content-Type": oura.headers.get("Content-Type") ?? "application/json", "Cache-Control": "no-store" },
