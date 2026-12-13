@@ -184,6 +184,9 @@ struct MenuPanel: View {
             Divider()
             Button("Sign Out") { store.signOut() }
             Divider()
+            if Updates.controller != nil {
+                Button("Check for Updates…", action: Updates.checkNow)
+            }
             Button("Website") { openURL(URL(string: "https://ringstatus.app/?ref=app")!) }
             Button("Quit Ring Status") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")

@@ -74,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         NudgeNotifier.registerDefaults()
         OuraStore.shared.start()
+        _ = Updates.controller
         if TestHooks.signsIn { OuraStore.shared.signIn() }
         if TestHooks.postsNotification { NudgeNotifier.post(.breathe(minutes: 12)) }
         if let appearance = TestHooks.appearance {

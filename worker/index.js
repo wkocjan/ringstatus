@@ -1,6 +1,7 @@
-// Serves the site (www redirects to the apex) and /download (the latest DMG on GitHub Releases), plus relays:
+// Serves the site (www redirects to the apex), /download and /appcast.xml (the latest DMG and Sparkle feed on GitHub Releases), plus relays:
 // /oauth/token adds the Oura client secret to the app's token requests so the app never ships it; tokens are not stored or logged.
 // /analytics/script.js and /analytics/event proxy Plausible at the PLAUSIBLE_SCRIPT_URL secret; without it there is no analytics.
+// /ping records the app's daily ping in D1 (worker/schema.sql): a random install ID, the macOS version and the day. No IP or anything else.
 
 const forwardedFields = {
   authorization_code: ["code", "redirect_uri", "code_verifier"],
@@ -16,7 +17,9 @@ export default {
       return Response.redirect(url, 301);
     }
     if (url.pathname === "/download") return Response.redirect("https://github.com/wkocjan/ringstatus/releases/latest/download/RingStatus.dmg", 302);
+    if (url.pathname === "/appcast.xml") return Response.redirect("https://github.com/wkocjan/ringstatus/releases/latest/download/appcast.xml", 302);
     if (url.pathname === "/oauth/token") return relayToken(request, env);
+    if (url.pathname === "/ping") return recordPing(request, env);
     if (url.pathname === "/analytics/script.js") return analyticsScript(env);
     if (url.pathname === "/analytics/event") return relayAnalytics(request, url, env);
     return env.ASSETS.fetch(request);
@@ -82,4 +85,26 @@ async function relayAnalytics(request, url, env) {
   } catch {
     return new Response(null, { status: 502 });
   }
+}
+
+const installID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const macOSVersion = /^\d{1,3}(\.\d{1,3}){0,2}$/;
+
+async function recordPing(request, env) {
+  if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
+  if (!env.DB) return new Response(null, { status: 503 });
+  const text = await request.text();
+  if (text.length > 200) return new Response(null, { status: 413 });
+  let ping;
+  try {
+    ping = JSON.parse(text);
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  if (!installID.test(ping?.id) || !macOSVersion.test(ping?.os)) return new Response(null, { status: 400 });
+  const day = new Date().toISOString().slice(0, 10);
+  await env.DB.prepare("INSERT INTO pings (id, day, os) VALUES (?, ?, ?) ON CONFLICT (id, day) DO UPDATE SET os = excluded.os")
+    .bind(ping.id, day, ping.os)
+    .run();
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 }

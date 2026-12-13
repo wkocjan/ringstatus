@@ -13,5 +13,8 @@
     { "pattern": "ringstatus.app", "custom_domain": true },
     { "pattern": "www.ringstatus.app", "custom_domain": true }
   ],
-  "workers_dev": false
+  "workers_dev": false,
+  "d1_databases": [
+    { "binding": "DB", "database_name": "ringstatus-usage", "database_id": "91b14c8b-11c5-4ca4-ad99-4a1f76d3a992" }
+  ]
 }

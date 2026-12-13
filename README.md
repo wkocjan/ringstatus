@@ -17,7 +17,7 @@ Site: https://ringstatus.app
 - The menu bar ring turns orange when a nudge is waiting. Notifications appear only while you are at the Mac.
 - It turns on Open at Login after the first sign-in; switch it off in the gear menu.
 
-Your health data goes from Oura straight to your Mac. Only sign-in tokens pass through the relay at ringstatus.app, which adds the app's client secret and stores nothing. Details: https://ringstatus.app/privacy/
+Your health data goes from Oura straight to your Mac. Only sign-in tokens pass through the relay at ringstatus.app, which adds the app's client secret and stores nothing. Once a day the app sends ringstatus.app a random install ID and the macOS version, to count active copies; no IP is stored. Details: https://ringstatus.app/privacy/
 
 ## Install
 
@@ -39,7 +39,9 @@ You need Swift 6 (Xcode 16 or later, or its Command Line Tools). Without a code 
 - Sign-in is OAuth with PKCE. `oura.env` holds the Oura client ID and the token relay URL; `build.sh` bakes them into Info.plist. The client secret lives only in the site Worker (`worker/index.js`), which serves `https://ringstatus.app/oauth/token`.
 - Reinstall after a build: `pkill -x RingStatus; rm -rf /Applications/RingStatus.app && ditto build/RingStatus.app /Applications/RingStatus.app && open /Applications/RingStatus.app`
 - Tests: `swift test`.
-- Release: `./release.sh` builds a universal app, signs it with the team's cloud-managed Developer ID certificate through `xcodebuild -exportArchive`, notarizes it and packs `build/RingStatus-<version>.dmg` (art from `scripts/make-dmg-art.swift`). It needs Xcode signed in to an Apple ID with that certificate access and `brew install create-dmg`. Bump `CFBundleShortVersionString` in `build.sh` first, then publish it: `cp build/RingStatus-<version>.dmg build/RingStatus.dmg && gh release create v<version> build/RingStatus.dmg` (the site's /download points at the latest release's `RingStatus.dmg`).
+- Release: `./release.sh` builds a universal app, signs it with the team's cloud-managed Developer ID certificate through `xcodebuild -exportArchive`, notarizes it and packs `build/RingStatus-<version>.dmg` (art from `scripts/make-dmg-art.swift`). It needs Xcode signed in to an Apple ID with that certificate access and `brew install create-dmg`. Bump `version` in `build.sh` first, then publish it: `cp build/RingStatus-<version>.dmg build/RingStatus.dmg && gh release create v<version> build/RingStatus.dmg build/appcast.xml` (the site's /download points at the latest release's `RingStatus.dmg`).
+- Updates: Sparkle (`Updates.swift`) reads the feed at `https://ringstatus.app/appcast.xml`, which redirects to the latest release's `appcast.xml`, and installs updates on its own. `release.sh` signs the DMG with the EdDSA key from the login keychain (made once with `.build/artifacts/sparkle/Sparkle/bin/generate_keys`; back it up with `generate_keys -x`) and writes `build/appcast.xml`. The public key goes in `oura.env`.
+- Active installs: the app pings `/ping` once a day (`InstallPing.swift`); the Worker stores the ID, macOS version and day in D1 (`worker/schema.sql`). Installs active in the last 7 days: `npx wrangler d1 execute ringstatus-usage --remote --command "SELECT COUNT(DISTINCT id) FROM pings WHERE day >= date('now', '-6 days')"`.
 - Screenshots and states without the network: `Sources/RingStatus/TestHooks.swift` (`RINGSTATUS_FIXTURE`, `RINGSTATUS_SNAPSHOT`, …).
 
 ## Use your own Oura app

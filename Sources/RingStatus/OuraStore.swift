@@ -111,6 +111,7 @@ final class OuraStore {
             updatedAt = Date()
             NudgeNotifier.update(fresh.nudges)
             phase = .loaded
+            InstallPing.sendIfDue()
         } catch OuraError.signedOut {
             if auth.session == session { signOut() }
         } catch {

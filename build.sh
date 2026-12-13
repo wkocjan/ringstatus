@@ -5,6 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 
 . ./oura.env
+version=0.1.1
 
 # UNIVERSAL=1 builds for Apple silicon and Intel (release.sh sets it).
 set -- -c release
@@ -13,8 +14,11 @@ swift build "$@"
 bin=$(swift build "$@" --show-bin-path)
 app=build/RingStatus.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp "$bin/RingStatus" "$app/Contents/MacOS/RingStatus"
+ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+# The XPC services are only for sandboxed apps.
+rm -rf "$app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" "$app/Contents/Frameworks/Sparkle.framework/XPCServices"
 if [ -f Art/AppIcon.icns ]; then cp Art/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"; fi
 
 cat > "$app/Contents/Info.plist" <<PLIST
@@ -27,8 +31,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>RingStatus</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>OuraClientID</key><string>$OURA_CLIENT_ID</string>
@@ -36,14 +40,26 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+info="$app/Contents/Info.plist"
+if [ -n "${PING_URL:-}" ]; then plutil -insert RingStatusPingURL -string "$PING_URL" "$info"; fi
+if [ -n "${UPDATE_FEED_URL:-}" ] && [ -n "${SPARKLE_PUBLIC_KEY:-}" ]; then
+  plutil -insert SUFeedURL -string "$UPDATE_FEED_URL" "$info"
+  plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$info"
+  plutil -insert SUEnableAutomaticChecks -bool YES "$info"
+  plutil -insert SUAutomaticallyUpdate -bool YES "$info"
+fi
 
 # A stable identity keeps the keychain's "Always Allow" across rebuilds; ad-hoc signing changes every build.
 identities=$(security find-identity -v -p codesigning)
 identity="${SIGN_IDENTITY:-$(printf '%s\n' "$identities" | awk -F'"' '/Developer ID Application/ { print $2; exit }')}"
 identity="${identity:-$(printf '%s\n' "$identities" | awk -F'"' '/Apple Development/ { print $2; exit }')}"
-if [ -n "$identity" ]; then
-  codesign --force --options runtime --timestamp --sign "$identity" "$app"
-else
-  codesign --force --sign - "$app"
+# Nested code first, without --deep, as Sparkle's docs ask.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+if [ -n "$identity" ]; then sign() { codesign --force --options runtime --timestamp --sign "$identity" "$@"; }
+else sign() { codesign --force --sign - "$@"; }
 fi
+sign "$sparkle/Versions/B/Autoupdate"
+sign "$sparkle/Versions/B/Updater.app"
+sign "$sparkle"
+sign "$app"
 echo "$PWD/$app"

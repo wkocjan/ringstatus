@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds a universal RingStatus.app, signs it with the team's cloud-managed Developer ID certificate,
-# notarizes it and packs build/RingStatus-<version>.dmg.
+# notarizes it, packs build/RingStatus-<version>.dmg and writes build/appcast.xml for Sparkle.
 # Needs Xcode signed in (Settings > Accounts) with an Apple ID that can use the team's
 # cloud-managed Developer ID certificate. No local certificate or notary password is needed.
 set -eu
@@ -12,6 +12,7 @@ UNIVERSAL=1 SIGN_IDENTITY=- ./build.sh >/dev/null
 app=build/RingStatus.app
 plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Contents/Info.plist"; }
 version=$(plist CFBundleShortVersionString)
+plist SUPublicEDKey >/dev/null 2>&1 || { echo "Set SPARKLE_PUBLIC_KEY in oura.env: without it the app cannot update itself." >&2; exit 1; }
 
 # xcodebuild only distributes archives, so wrap the built app in one.
 archive=build/RingStatus.xcarchive
@@ -98,4 +99,24 @@ hdiutil verify -quiet "$building"
 mv -f "$building" "$dmg"
 # The file icon is an extended attribute: Finder and AirDrop keep it, most browsers and chat apps drop it.
 swift -e 'import AppKit; _ = NSWorkspace.shared.setIcon(NSImage(contentsOfFile: CommandLine.arguments[1]), forFile: CommandLine.arguments[2], options: [])' "$art/DmgFile.icns" "$dmg"
+
+# Sparkle signs with the EdDSA private key from the login keychain (made once with generate_keys).
+signature=$(.build/artifacts/sparkle/Sparkle/bin/sign_update "$dmg")
+cat > build/appcast.xml <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Ring Status</title>
+    <item>
+      <title>$version</title>
+      <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+      <sparkle:version>$(plist CFBundleVersion)</sparkle:version>
+      <sparkle:shortVersionString>$version</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/wkocjan/ringstatus/releases/download/v$version/RingStatus.dmg" type="application/octet-stream" $signature/>
+    </item>
+  </channel>
+</rss>
+XML
 echo "$PWD/$dmg"
+echo "$PWD/build/appcast.xml"
