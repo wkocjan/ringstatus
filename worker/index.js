@@ -93,6 +93,7 @@ const macOSVersion = /^\d{1,3}(\.\d{1,3}){0,2}$/;
 async function recordPing(request, env) {
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
   if (!env.DB) return new Response(null, { status: 503 });
+  if (Number(request.headers.get("Content-Length") ?? Infinity) > 200) return new Response(null, { status: 413 });
   const text = await request.text();
   if (text.length > 200) return new Response(null, { status: 413 });
   let ping;

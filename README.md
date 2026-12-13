@@ -47,8 +47,8 @@ You need Swift 6 (Xcode 16 or later, or its Command Line Tools). Without a code 
 ## Use your own Oura app
 
 1. Create an app at https://developer.ouraring.com/applications with the redirect URI `app.ringstatus://oauth/callback` and the scopes Daily and Ring Configuration.
-2. Deploy your own copy of the Worker: set `name`, `account_id` and `routes` in `wrangler.jsonc`, run `npx wrangler deploy`, then add the secrets `OURA_CLIENT_ID` and `OURA_CLIENT_SECRET` (see Site).
-3. Put your client ID and your Worker's `/oauth/token` URL in `oura.env`, then run `./build.sh`.
+2. Deploy your own copy of the Worker: set `name`, `account_id` and `routes` in `wrangler.jsonc`, and either remove `d1_databases` (no install counting) or create your own database (`npx wrangler d1 create <name>`, put its ID there, apply `worker/schema.sql`). Run `npx wrangler deploy`, then add the secrets `OURA_CLIENT_ID` and `OURA_CLIENT_SECRET` (see Site).
+3. Put your client ID and your Worker's `/oauth/token` URL in `oura.env`. Empty `PING_URL`, `UPDATE_FEED_URL` and `SPARKLE_PUBLIC_KEY` there too, or official updates will replace your build with the official one. Then run `./build.sh`.
 
 ## Site
 

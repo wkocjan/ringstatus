@@ -56,7 +56,7 @@ function queryPings() {
   const raw = execFileSync(
     "npx",
     ["wrangler", "d1", "execute", "ringstatus-usage", "--remote", "--json", "--command", "SELECT id, day, os FROM pings ORDER BY day"],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 512 * 1024 * 1024 },
   );
   return JSON.parse(raw)[0].results;
 }
