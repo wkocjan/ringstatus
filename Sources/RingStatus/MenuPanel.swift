@@ -33,7 +33,12 @@ struct MenuPanel: View {
     let store: OuraStore
     @Environment(\.openURL) private var openURL
     @State private var panelHeight: CGFloat = 0
+    /// The row under the pointer, and the clicked one, whose chart stays. Either chart covers the scores.
+    @State private var hoveredRow: PanelRow?
+    @State private var pinnedRow = TestHooks.chart
+    @State private var clearHover: Task<Void, Never>?
     @AppStorage(NudgeNotifier.enabledKey) private var nudgeNotifications = true
+    @State private var notificationsDenied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -46,7 +51,13 @@ struct MenuPanel: View {
         .background(MenuMaterial())
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
         .background(RoundedPanelWindow(height: panelHeight))
-        .onAppear { Task { await store.refresh() } }
+        .onAppear {
+            hoveredRow = nil
+            pinnedRow = TestHooks.chart
+            AIConnect.shared.reload()
+            Task { await store.refresh() }
+            Task { notificationsDenied = await NudgeNotifier.isDenied() }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -90,46 +101,108 @@ struct MenuPanel: View {
                            onDismiss: { store.snooze(nudge.kind) })
                 MenuDivider()
             }
-            if Metric.allCases.allSatisfy({ $0.score(snapshot.today) == nil }) {
-                VStack(spacing: 12) {
-                    NightSymbol()
-                    Text("Today’s scores show up after your ring syncs with the Oura app.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 24)
+            let charts = daysCharts(snapshot)
+            // While one is pinned, hovering changes nothing: the way to its bars leads over other rows.
+            let today = snapshot.today
+            let hasNight = today.sleepDuration != nil || today.restingHeartRate != nil || today.temperatureDeviation != nil
+            let hasDay = today.steps != nil || today.moveGoal != nil || snapshot.stress != nil
+            // A row can disappear while it's pinned, when a new day has no data yet.
+            let shownRow = [pinnedRow, hoveredRow].compactMap { $0 }.first { charts[$0] != nil && ($0.isNight ? hasNight : hasDay) }
+            scores(snapshot)
+                .opacity(shownRow == nil ? 1 : 0)
+                .overlay {
+                    if let shownRow, let chart = charts[shownRow] {
+                        DaysChartView(title: shownRow.rawValue, chart: chart)
+                            .padding(.vertical, 6)
+                            .allowsHitTesting(pinnedRow != nil)
+                            .id(shownRow)
+                    }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 14)
-                .padding(.bottom, 16)
-            } else {
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(Metric.allCases) { ScoreColumn(metric: $0, days: snapshot.days) }
-                }
-                .padding(.horizontal, 4)
-                .padding(.top, 8)
-                .padding(.bottom, 10)
-            }
 
-            if snapshot.sleepDuration != nil || snapshot.restingHeartRate != nil {
+            if hasNight {
                 MenuDivider()
                 StatSection(title: "Last night") {
-                    StatRow(symbol: "moon.zzz", title: "Sleep", value: snapshot.sleepDuration.map { Format.duration(minutes: Int($0 / 60)) } ?? "—")
-                    StatRow(symbol: "heart", title: "Resting heart rate", value: snapshot.restingHeartRate.map { "\($0) bpm" } ?? "—")
+                    row(.sleep, today.sleepDuration.map(sleepText), shownRow, charts)
+                    row(.heartRate, today.restingHeartRate.map { "\($0) bpm" }, shownRow, charts)
+                    row(.temperature, today.temperatureDeviation.map { Format.temperature($0) }, shownRow, charts)
+                        .help("Compared with your usual")
                 }
             }
-            if snapshot.steps != nil || snapshot.moveGoal != nil || snapshot.stress != nil {
+            if hasDay {
                 MenuDivider()
                 StatSection(title: "Today") {
-                    StatRow(symbol: "shoeprints.fill", title: "Steps",
-                            value: snapshot.steps.map { $0.formatted(.number.locale(Format.locale)) } ?? "—")
-                    StatRow(symbol: "flame", title: "Move goal", value: snapshot.moveGoal.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
-                    StatRow(symbol: "waveform.path.ecg", title: "Your day", value: snapshot.stress.map(stressText) ?? "—")
+                    row(.steps, today.stepsValue.map(stepsText), shownRow, charts)
+                    row(.moveGoal, today.moveGoal.map(Format.percent), shownRow, charts)
+                    row(.stress, snapshot.stress.map(stressText), shownRow, charts)
                 }
             }
             Color.clear.frame(height: 6)
         }
+    }
+
+    @ViewBuilder private func scores(_ snapshot: Snapshot) -> some View {
+        if Metric.allCases.allSatisfy({ $0.score(snapshot.today) == nil }) {
+            VStack(spacing: 12) {
+                NightSymbol()
+                Text("Today’s scores show up after your ring syncs with the Oura app.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 24)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 14)
+            .padding(.bottom, 16)
+        } else {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Metric.allCases) { ScoreColumn(metric: $0, days: snapshot.week) }
+            }
+            .padding(.horizontal, 4)
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+        }
+    }
+
+    private func row(_ row: PanelRow, _ value: String?, _ shownRow: PanelRow?, _ charts: [PanelRow: DaysChart]) -> some View {
+        Button { pinnedRow = pinnedRow == row || charts[row] == nil ? nil : row } label: {
+            StatRow(symbol: row.symbol, title: row.rawValue, value: value ?? "—", isHighlighted: shownRow == row)
+        }
+        .buttonStyle(.plain)
+        // The panel would focus the first row on opening, and the space bar would click it.
+        .focusable(false)
+        .allowsHitTesting(charts[row] != nil)
+        .accessibilityHint(charts[row] == nil ? "" : "Shows the last fourteen days")
+        .onHover { isInside in
+            if isInside {
+                clearHover?.cancel()
+                hoveredRow = row
+            } else if hoveredRow == row {
+                // Long enough to cross the gap between sections without the scores flashing up.
+                clearHover = Task {
+                    guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+                    hoveredRow = nil
+                }
+            }
+        }
+    }
+
+    private func daysCharts(_ snapshot: Snapshot) -> [PanelRow: DaysChart] {
+        func chart(_ value: KeyPath<DayScores, Double?>, _ color: Color, style: DaysChart.Style = .bars,
+                  notes: [String?]? = nil, label: @escaping (Double) -> String) -> DaysChart {
+            DaysChart(days: snapshot.days.map(\.day), values: snapshot.days.map { $0[keyPath: value] },
+                      color: color, style: style, notes: notes, label: label)
+        }
+        return [
+            .sleep: chart(\.sleepDuration, .indigo.opacity(0.8), label: sleepText),
+            .heartRate: chart(\.heartRateValue, .pink.opacity(0.8), style: .line) { "\(Int($0)) bpm" },
+            .temperature: chart(\.temperatureDeviation, .teal) { Format.temperature($0) },
+            .steps: chart(\.stepsValue, .orange, label: stepsText),
+            .moveGoal: chart(\.moveGoal, .green, label: Format.percent),
+            .stress: chart(\.stressValue, .purple.opacity(0.7), notes: snapshot.days.map { $0.stress?.summary?.capitalized }) {
+                "\(Format.duration(minutes: Int($0 / 60))) stress"
+            },
+        ].filter(\.value.isWorthShowing)
     }
 
     /// Shown only when the scores may be out of date; fresh data needs no caption.
@@ -169,25 +242,64 @@ struct MenuPanel: View {
         .padding(.vertical, 8)
     }
 
+    private var ai: AIConnect { .shared }
+
+    /// Only Claude can remove its extensions, so a click adds missing Oura access or says where to disconnect.
+    private func claudeClickedWhileConnected() {
+        if store.needsNewConsent {
+            Task { await store.renewConsentIfNeeded() }
+        } else {
+            ai.explainClaudeRemoval()
+        }
+    }
+
+    private func connectAI(_ connect: @escaping @MainActor () async -> Void) {
+        Task {
+            guard await store.renewConsentIfNeeded() else { return }
+            await connect()
+        }
+    }
+
     private var gearMenu: some View {
         Menu {
-            Button("Breathe for 1 Minute", action: store.startBreathing)
-                .keyboardShortcut("b")
-            Menu("Exercise") {
+            Menu("Take a Break") {
+                Button("60s breathing", action: store.startBreathing)
                 ForEach(Exercise.allCases) { exercise in
                     Button(exercise.goal) { store.startExercise(exercise) }
                 }
             }
             Divider()
-            Toggle("Nudge Notifications", isOn: $nudgeNotifications)
+            Toggle("Enable Notifications", isOn: Binding(get: { nudgeNotifications && !notificationsDenied }, set: { isOn in
+                nudgeNotifications = isOn
+                if isOn {
+                    Task {
+                        await NudgeNotifier.enable()
+                        notificationsDenied = await NudgeNotifier.isDenied()
+                    }
+                }
+            }))
             Toggle("Open at Login", isOn: Binding(get: { LoginItem.shared.isEnabled }, set: { LoginItem.shared.set($0) }))
+            if ai.hasClaude || ai.hasChatGPT {
+                Menu("Connect to AI") {
+                    if ai.isTranslocated {
+                        Text("Move Ring Status to Applications first")
+                    }
+                    if ai.hasClaude {
+                        Toggle("Claude", isOn: Binding(get: { ai.isClaudeConnected }, set: { $0 ? connectAI(ai.connectClaude) : claudeClickedWhileConnected() }))
+                            .disabled(ai.isTranslocated && !ai.isClaudeConnected)
+                    }
+                    if ai.hasChatGPT {
+                        Toggle("ChatGPT", isOn: Binding(get: { ai.isChatGPTConnected }, set: { $0 ? connectAI(ai.connectChatGPT) : ai.setChatGPT(false) }))
+                            .disabled(ai.isTranslocated && !ai.isChatGPTConnected)
+                    }
+                }
+            }
             Divider()
             Button("Sign Out") { store.signOut() }
             Divider()
             if Updates.controller != nil {
                 Button("Check for Updates…", action: Updates.checkNow)
             }
-            Button("Website") { openURL(URL(string: "https://ringstatus.app/?ref=app")!) }
             Button("Quit Ring Status") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
         } label: {
@@ -231,15 +343,7 @@ private struct ScoreColumn: View {
                 .animation(.easeOut(duration: 0.12), value: caption)
             Sparkline(values: days.map(metric.score), color: metric.color, highlighted: shownIndex)
                 .frame(width: Self.sparklineWidth, height: 18)
-                .contentShape(Rectangle())
-                .onContinuousHover { phase in
-                    switch phase {
-                    case .active(let point):
-                        hoveredIndex = min(days.count - 1, max(0, Int((point.x / Self.sparklineWidth * CGFloat(days.count)).rounded(.down))))
-                    case .ended:
-                        hoveredIndex = nil
-                    }
-                }
+                .onHoverDay($hoveredIndex, count: days.count, width: Self.sparklineWidth)
         }
         .frame(maxWidth: .infinity)
     }
@@ -278,10 +382,11 @@ private struct Sparkline: View {
             let known = values.compactMap { $0 }
             guard !known.isEmpty else { return }
             let low = Double(known.min()! - 4), high = Double(known.max()! + 4)
-            let step = size.width / CGFloat(max(1, values.count - 1))
+            let inset: CGFloat = 2.5
+            let step = (size.width - 2 * inset) / CGFloat(max(1, values.count - 1))
             func point(_ index: Int, _ value: Int) -> CGPoint {
                 let y = (Double(value) - low) / (high - low)
-                return CGPoint(x: CGFloat(index) * step, y: 2 + (size.height - 4) * (1 - y))
+                return CGPoint(x: inset + CGFloat(index) * step, y: 2 + (size.height - 4) * (1 - y))
             }
             var path = Path()
             var isDrawing = false
@@ -343,7 +448,7 @@ private struct StatSection<Rows: View>: View {
     @ViewBuilder let rows: Rows
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
@@ -355,10 +460,34 @@ private struct StatSection<Rows: View>: View {
     }
 }
 
+/// The rows under the scores, by their titles.
+enum PanelRow: String {
+    case sleep = "Sleep"
+    case heartRate = "Resting heart rate"
+    case temperature = "Temperature"
+    case steps = "Steps"
+    case moveGoal = "Move goal"
+    case stress = "Your day"
+
+    var isNight: Bool { self == .sleep || self == .heartRate || self == .temperature }
+
+    var symbol: String {
+        switch self {
+        case .sleep: "moon.zzz"
+        case .heartRate: "heart"
+        case .temperature: "thermometer.medium"
+        case .steps: "shoeprints.fill"
+        case .moveGoal: "flame"
+        case .stress: "waveform.path.ecg"
+        }
+    }
+}
+
 private struct StatRow: View {
     let symbol: String
     let title: String
     let value: String
+    let isHighlighted: Bool
 
     var body: some View {
         HStack(spacing: 8) {
@@ -374,6 +503,10 @@ private struct StatRow: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.primary.opacity(isHighlighted ? 0.07 : 0)))
+        // Rows touch, so the chart doesn't blink between them.
+        .padding(.vertical, 1)
+        .contentShape(Rectangle())
     }
 }
 
@@ -516,4 +649,13 @@ private func stressText(_ stress: Stress) -> String {
     if let summary = stress.summary { return summary.capitalized }
     let minutes = stress.highSeconds / 60
     return minutes == 0 ? "No stress yet" : "\(Format.duration(minutes: minutes)) stress"
+}
+
+private func sleepText(_ seconds: TimeInterval) -> String { Format.duration(minutes: Int(seconds / 60)) }
+private func stepsText(_ steps: Double) -> String { Int(steps).formatted(.number.locale(Format.locale)) }
+
+private extension DayScores {
+    var heartRateValue: Double? { restingHeartRate.map(Double.init) }
+    var stepsValue: Double? { steps.map(Double.init) }
+    var stressValue: Double? { stress.map { Double($0.highSeconds) } }
 }

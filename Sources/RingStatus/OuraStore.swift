@@ -59,6 +59,8 @@ final class OuraStore {
     /// The sign-in session a refresh is running for; a new account doesn't wait for the old one's.
     private var refreshingSession: Int?
 
+    private var historyLoad: Task<Void, Never>?
+
     private let auth = OuraAuth()
     private var timer: Timer?
     private var observesWake = false
@@ -68,7 +70,12 @@ final class OuraStore {
     func start() {
         if let fixture = TestHooks.fixture { return applyFixture(fixture) }
         guard auth.hasClient else { phase = .missingClient; return }
-        guard auth.hasTokens else { phase = .signedOut; return }
+        guard auth.hasTokens else {
+            // The keychain item can disappear without a sign-out.
+            AIConnect.deleteData()
+            phase = .signedOut
+            return
+        }
         Task { await refresh(force: true) }
         // Nudges and the menu bar stay current with the panel closed; activity syncs about every 5 minutes.
         if timer == nil {
@@ -94,6 +101,9 @@ final class OuraStore {
         if !force, let updatedAt, Self.isCurrent(updatedAt) { return }
         refreshingSession = session
         defer { if refreshingSession == session { refreshingSession = nil } }
+        // Before the network, so files are cleaned up even while Oura can't be reached.
+        AIConnect.shared.reload()
+        AIConnect.deleteDataFromAnotherDay()
         dropIfFromAnotherDay()
         if snapshot == nil { phase = .loading }
         let day = Calendar.current.startOfDay(for: .now)
@@ -109,9 +119,11 @@ final class OuraStore {
             fresh.nudges = Nudge.current(for: fresh)
             snapshot = fresh
             updatedAt = Date()
-            NudgeNotifier.update(fresh.nudges)
+            NudgeNotifier.update(fresh.nudges + [Nudge.lowBattery(fresh.battery)].compactMap { $0 })
+            AIConnect.shared.save(fresh, updatedAt: updatedAt)
             phase = .loaded
             InstallPing.sendIfDue()
+            saveHistory()
         } catch OuraError.signedOut {
             if auth.session == session { signOut() }
         } catch {
@@ -123,12 +135,54 @@ final class OuraStore {
         }
     }
 
+    /// Keeps the MCP server's history current while Claude or ChatGPT is connected; the panel never waits for it.
+    func saveHistory() {
+        guard TestHooks.fixture == nil, auth.hasTokens, AIConnect.shared.isEnabled, historyLoad == nil else { return }
+        historyLoad = Task {
+            await loadHistory()
+            if !Task.isCancelled { historyLoad = nil }
+        }
+    }
+
+    /// Stops asking Oura as soon as no assistant is connected or the account is gone.
+    func cancelHistory() {
+        historyLoad?.cancel()
+        historyLoad = nil
+    }
+
+    private func loadHistory() async {
+        let now = Date()
+        let oldest = RingHistory.day(now, adding: 1 - RingHistory.length)
+        // The first load of a day reads everything; later ones only the days that can still change.
+        let saved = RingHistory.load().flatMap { Calendar.current.isDate($0.updatedAt, inSameDayAs: now) ? $0 : nil }
+        let start = saved == nil ? oldest : RingHistory.day(now, adding: -6)
+        do {
+            let api = OuraAPI(auth: auth), end = RingHistory.day(now, adding: 1)
+            let fetched = try await api.history(from: start, to: end)
+            var days = RingHistory.merge(fetched.documents, into: saved?.days ?? [:], from: start, oldest: oldest)
+            var incomplete = saved == nil ? fetched.failed : []
+            if let missing = saved?.incomplete, !missing.isEmpty {
+                let retried = try await api.history(from: oldest, to: end, only: missing)
+                days = RingHistory.merge(retried.documents, into: days, from: oldest, oldest: oldest)
+                incomplete = retried.failed
+            }
+            // Signed out or disconnected while loading: the files are gone and must stay gone.
+            guard !Task.isCancelled else { return }
+            // Midnight passed while loading: yesterday's files are already deleted, so start over.
+            guard Calendar.current.isDate(now, inSameDayAs: .now) else { return await loadHistory() }
+            try RingHistory.save(.init(updatedAt: now, days: days, incomplete: incomplete))
+        } catch {
+            if !Task.isCancelled { NSLog("RingStatus history failed: %@", String(describing: error)) }
+        }
+    }
+
     /// Yesterday's steps and nudges would read as today's.
     private func dropIfFromAnotherDay() {
         guard let updatedAt, !Calendar.current.isDateInToday(updatedAt) else { return }
         snapshot = nil
         self.updatedAt = nil
         NudgeNotifier.update([])
+        AIConnect.deleteData()
     }
 
     /// Loaded today, within `maxAge`, and not in the future after a clock change.
@@ -137,27 +191,57 @@ final class OuraStore {
         return age >= 0 && age < maxAge && Calendar.current.isDate(updatedAt, inSameDayAs: now)
     }
 
-    func signIn() {
-        guard !isSigningIn else { return }
+    func signIn() { Task { await signInAndLoad() } }
+
+    var needsNewConsent: Bool { auth.needsNewConsent }
+
+    /// Older sign-ins lack workouts, tags and heart rate, which only the AI tools use, so Oura asks when one is connected.
+    /// Canceling keeps the current sign-in and returns false, so nothing gets connected.
+    func renewConsentIfNeeded() async -> Bool {
+        auth.needsNewConsent ? await signInAndLoad() : true
+    }
+
+    /// Whether the sign-in succeeded.
+    @discardableResult
+    private func signInAndLoad() async -> Bool {
+        guard !isSigningIn else { return false }
         isSigningIn = true
         signInError = nil
-        Task {
-            defer { isSigningIn = false }
-            do {
-                try await auth.signIn()
-                if !UserDefaults.standard.bool(forKey: "loginItemOffered") {
-                    UserDefaults.standard.set(true, forKey: "loginItemOffered")
-                    LoginItem.shared.set(true)
-                }
-                start()
-            } catch is CancellationError {
-            } catch OuraError.message(let text) {
-                signInError = text
-            } catch {
-                NSLog("RingStatus sign-in failed: %@", String(describing: error))
-                signInError = "Couldn’t sign in. Try again."
+        defer { isSigningIn = false }
+        do {
+            try await auth.signIn()
+            // Signing in again can switch accounts, so nothing loaded before may stay.
+            forgetAccountData()
+            if !UserDefaults.standard.bool(forKey: "loginItemOffered") {
+                UserDefaults.standard.set(true, forKey: "loginItemOffered")
+                LoginItem.shared.set(true)
             }
+            start()
+            return true
+        } catch is CancellationError {
+        } catch OuraError.message(let text) {
+            showSignInError(text)
+        } catch {
+            NSLog("RingStatus sign-in failed: %@", String(describing: error))
+            showSignInError("Couldn’t sign in. Try again.")
         }
+        return false
+    }
+
+    private func forgetAccountData() {
+        StressHistory.clear()
+        NudgeSnooze.clear()
+        NudgeNotifier.reset()
+        cancelHistory()
+        AIConnect.deleteData()
+        OuraAPI.forgetRefusals()
+        snapshot = nil
+        updatedAt = nil
+    }
+
+    /// The panel shows sign-in errors only while signed out.
+    private func showSignInError(_ text: String) {
+        if auth.hasTokens { AIConnect.alert(text) } else { signInError = text }
     }
 
     func snooze(_ kind: Nudge.Kind) {
@@ -182,13 +266,9 @@ final class OuraStore {
             guard let self, !self.auth.hasTokens else { return }
             self.signInError = "Couldn’t remove your Oura sign-in from the keychain. Delete “app.ringstatus.oauth” in Keychain Access."
         }
-        StressHistory.clear()
-        NudgeSnooze.clear()
-        NudgeNotifier.reset()
+        forgetAccountData()
         timer?.invalidate()
         timer = nil
-        snapshot = nil
-        updatedAt = nil
         phase = .signedOut
     }
 
@@ -207,27 +287,41 @@ final class OuraStore {
     private func applyFixture(_ name: String) {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
-        let sample: [(Int?, Int?, Int?)] = [(78, 81, 74), (84, 88, 69), (71, 66, 82), (80, 79, 90), (86, 85, 77), (75, 72, 68), (82, 84, 71)]
+        let sample: [(Int?, Int?, Int?)] = [(76, 74, 80), (81, 83, 66), (69, 71, 75), (77, 80, 83), (80, 77, 72), (73, 70, 85), (82, 86, 79), (78, 81, 74), (84, 88, 69), (71, 66, 82), (80, 79, 90), (86, 85, 77), (75, 72, 68), (82, 84, 71)]
         var days = sample.enumerated().map { index, s in
-            DayScores(day: calendar.date(byAdding: .day, value: index - 6, to: today)!, readiness: s.0, sleep: s.1, activity: s.2)
+            DayScores(day: calendar.date(byAdding: .day, value: index - 13, to: today)!, readiness: s.0, sleep: s.1, activity: s.2)
+        }
+        let sleepMinutes = [419, 457, 398, 436, 448, 405, 476, 431, 468, 389, 442, 495, 402, 462], heartRates = [55, 54, 56, 54, 53, 56, 52, 54, 52, 57, 53, 51, 55, 52]
+        let temperatures = [-0.2, 0.1, 0.3, 0.2, 0.1, 0.2, 0.0, -0.1, 0.0, 0.4, nil, -0.2, 0.1, 0.3], steps = [9_120, 5_480, 8_870, 11_240, 6_980, 9_310, 7_655, 8_214, 5_930, 10_482, 12_051, 7_344, 4_876, 6_412]
+        let stress: [(Int, String?)] = [(45, "normal"), (0, "restored"), (120, "stressful"), (30, "normal"), (60, "normal"), (15, "restored"), (90, "normal"),
+                                        (165, "stressful"), (45, "normal"), (30, "restored"), (75, "normal"), (0, "restored"), (105, "stressful"), (75, nil)]
+        for index in days.indices {
+            days[index].stress = Stress(highSeconds: stress[index].0 * 60, summary: stress[index].1)
+            days[index].sleepDuration = TimeInterval(sleepMinutes[index] * 60)
+            days[index].restingHeartRate = heartRates[index]
+            days[index].temperatureDeviation = temperatures[index]
+            days[index].steps = steps[index]
+            days[index].moveGoal = Double(steps[index]) / 10_000
         }
         switch name {
         case "loaded":
-            snapshot = Snapshot(days: days, sleepDuration: 7 * 3600 + 42 * 60, restingHeartRate: 52,
-                                stress: Stress(highSeconds: 75 * 60, summary: nil),
-                                battery: Battery(level: 82, isCharging: false), steps: 6_412, moveGoal: 0.64)
+            snapshot = Snapshot(days: days,
+                                battery: Battery(level: 82, isCharging: false))
             updatedAt = Date().addingTimeInterval(-4 * 60)
+            AIConnect.shared.save(snapshot, updatedAt: updatedAt)
             phase = .loaded
         case "nudges":
-            snapshot = Snapshot(days: days, sleepDuration: 7 * 3600 + 42 * 60, restingHeartRate: 52,
-                                stress: Stress(highSeconds: 95 * 60, summary: "stressful"),
-                                battery: Battery(level: 14, isCharging: false), steps: 1_266, moveGoal: 0.18,
+            days[13].steps = 1_266
+            days[13].moveGoal = 0.18
+            days[13].stress = Stress(highSeconds: 95 * 60, summary: "stressful")
+            snapshot = Snapshot(days: days,
+                                battery: Battery(level: 14, isCharging: false),
                                 nudges: [.move(minutes: 65)])
             updatedAt = Date()
             phase = .loaded
         case "synced-pending":
-            days[6] = DayScores(day: today)
-            snapshot = Snapshot(days: days, sleepDuration: nil, restingHeartRate: nil)
+            days[13] = DayScores(day: today)
+            snapshot = Snapshot(days: days)
             updatedAt = Date()
             phase = .loaded
         case "loading": phase = .loading

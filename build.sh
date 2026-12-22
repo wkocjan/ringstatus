@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 
 . ./oura.env
-version=0.1.1
+version=0.2.0
 
 # UNIVERSAL=1 builds for Apple silicon and Intel (release.sh sets it).
 set -- -c release

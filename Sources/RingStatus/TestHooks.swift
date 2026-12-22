@@ -12,10 +12,16 @@ enum TestHooks {
     static let opensPanel = environment["RINGSTATUS_OPEN_PANEL"] == "1" || snapshotPath != nil
     /// dark | light
     static let appearance = environment["RINGSTATUS_APPEARANCE"]
+    /// A row's title, e.g. Temperature: shows its chart as if clicked.
+    static let chart = environment["RINGSTATUS_CHART"].flatMap(PanelRow.init(rawValue:))
     /// 1: starts Oura sign-in after launch.
     static let signsIn = environment["RINGSTATUS_SIGN_IN"] == "1"
-    /// 1: posts a sample nudge notification after launch.
-    static let postsNotification = environment["RINGSTATUS_TEST_NOTIFICATION"] == "1"
+    /// move | breathe | charge: posts a sample of that notification after launch.
+    static let notification = environment["RINGSTATUS_TEST_NOTIFICATION"].flatMap(Nudge.Kind.init(rawValue:))
+    /// A path for the ring data the MCP server reads, instead of Application Support. Fixtures never touch the real one.
+    static let dataFile = environment["RINGSTATUS_DATA_FILE"] ?? (fixture == nil ? nil : NSTemporaryDirectory() + "RingStatus-fixture/ring-data.json")
+    /// A path to use instead of ~/.codex/config.toml when connecting ChatGPT.
+    static let codexConfig = environment["RINGSTATUS_CODEX_CONFIG"]
     /// Seconds for every breathing break instead of 60.
     static let breathLength = environment["RINGSTATUS_BREATH_LENGTH"].flatMap(Int.init)
 

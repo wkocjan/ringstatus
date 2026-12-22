@@ -12,8 +12,23 @@ addEventListener("DOMContentLoaded", () => {
   const breakView = $("#p-break");
   const signedOut = $("#p-signed-out");
 
-  // Seven days ending on the clock's "Thu 10 Dec".
-  const weekdays = ["Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
+  // Dates and times as the visitor's own Mac shows them, in English like the app.
+  const locale = navigator.language.startsWith("en") ? navigator.language : "en-GB";
+  const clock = $(".clock");
+  const tick = () => {
+    const now = new Date();
+    const date = now.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" }).replaceAll(",", "");
+    clock.textContent = `${date}\u2002${now.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}`;
+    setTimeout(tick, 60000 - (now % 60000));
+  };
+  tick();
+
+  // Seven days ending today.
+  const weekdays = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date();
+    day.setDate(day.getDate() - 6 + index);
+    return day.toLocaleDateString("en", { weekday: "long" });
+  });
   const metrics = [
     { title: "Readiness", color: "var(--readiness)", values: [78, 84, 71, 80, 86, 75, 82] },
     { title: "Sleep", color: "var(--sleep)", values: [81, 88, 66, 79, 85, 72, 84] },
@@ -72,7 +87,8 @@ addEventListener("DOMContentLoaded", () => {
   const setMenuOpen = (open) => {
     menu.hidden = !open;
     gear.setAttribute("aria-expanded", open);
-    if (open) menu.querySelector("button").focus({ preventScroll: true });
+    // The menu itself, as focus on its first item would open the submenu.
+    if (open) menu.focus({ preventScroll: true });
   };
 
   ringItem.addEventListener("click", () => setPanelOpen(!isPanelOpen()));
@@ -93,7 +109,8 @@ addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
     const items = [...event.target.closest(".menu").querySelectorAll(":scope > button, :scope > .sub > button")];
     const index = items.indexOf(event.target);
-    items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+    const next = event.key === "ArrowDown" ? index + 1 : (index < 0 ? items.length : index) - 1;
+    items[(next + items.length) % items.length]?.focus();
   });
 
   let finishBreak = () => {};

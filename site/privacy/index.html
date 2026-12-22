@@ -32,29 +32,35 @@
 <main class="doc">
 <a class="brand" href="/"><img src="/icon-152.png" alt="" width="36" height="36">Ring Status</a>
 <h1>Privacy Policy</h1>
-<p class="date">Effective December 13, 2026</p>
+<p class="date">Effective December 22, 2026</p>
 <p>Ring Status is a macOS app that reads your data from Oura and shows it on your Mac. It collects nothing about you except an anonymous daily count of how many copies are in use.</p>
 <h2>What the app reads</h2>
-<p>After you sign in with Oura, the app requests your daily summaries (readiness, sleep, activity, stress, resting heart rate) and your ring's battery level from the Oura API. It asks Oura for read access to these two kinds of data and nothing else.</p>
+<p>After you sign in with Oura, the app requests your daily summaries (readiness, sleep, activity, stress, resting heart rate, skin temperature compared with your usual) and your ring's battery level from the Oura API.</p>
+<p>At sign-in Oura also asks you to share workouts, heart rate through the day, tags with your comments, breathing and meditation sessions, and blood oxygen. The app reads these only while Claude or ChatGPT is connected. All access is read-only.</p>
 <h2>Where your data goes</h2>
-<p>The app reads your data only from Oura (<code>api.ouraring.com</code>). Your data is not sent to the developer or to anyone else. There is no tracking or advertising.</p>
+<p>The app reads your data only from Oura (<code>api.ouraring.com</code>). Your data is not sent to the developer. It goes to someone else only if you connect Claude or ChatGPT, as described below. There is no tracking or advertising.</p>
 <p>Once a day the app sends <code>ringstatus.app</code> a random ID made on your Mac and your macOS version, so the developer can count active copies of the app. It contains nothing from Oura and nothing that identifies you. The ID, the macOS version and the date are stored; your IP address is not.</p>
 <p>The app checks <code>ringstatus.app</code> for updates and downloads new versions from GitHub. These requests send no data about you.</p>
 <p>When you sign in, and regularly after that, the app renews its Oura access through <code>ringstatus.app</code>, which adds the app's Oura credentials and passes the request on to Oura. Your sign-in tokens pass through without being stored or logged, and no health data goes this way.</p>
 <p>This website counts visits with Plausible Analytics, which sets no cookies and stores no personal data.</p>
+<h2>If you connect Claude or ChatGPT</h2>
+<p>This is off until you turn it on in the app's menu under Connect to AI. While it is on, the app saves up to 90 days of your Oura data in files on your Mac: scores, sleep, activity, stress, heart rate, skin temperature, blood oxygen, workouts, tags with comments, sessions and ring battery.</p>
+<p>When the assistant uses Ring Status to answer you, the data it asks for becomes part of your chat and is sent to Anthropic (Claude) or OpenAI (ChatGPT). Their privacy policies apply to it, and deleting it here does not delete it from your chats.</p>
 <h2>What is stored on your Mac</h2>
 <ul>
 <li>Your Oura sign-in tokens, in the macOS Keychain.</li>
 <li>A short history of today's stress minutes, used to notice when stress rises, and your settings, in the app's preferences.</li>
+<li>Only while Claude or ChatGPT is connected: the files described above, in <code>~/Library/Application Support/RingStatus</code>, readable only by your user account.</li>
 </ul>
-<p>Scores are kept in memory while the app runs and are fetched again from Oura when needed.</p>
+<p>Without Claude or ChatGPT, scores are kept in memory while the app runs and are fetched again from Oura when needed.</p>
 <h2>Deleting your data</h2>
-<p>Choose Sign Out in the app to remove your tokens and stress history. The random ID stays until you delete the app's preferences. Settings stay in the app's preferences until you delete them; deleting the app alone leaves them on your Mac. You can also revoke access for Ring Status in your Oura account settings.</p>
+<p>Choose Sign Out in the app to remove your tokens, your stress history and the files saved for Claude or ChatGPT. If you only disconnect Claude and ChatGPT, the app deletes those files the next time it refreshes, so keep it running for a few minutes. Deleting the app without signing out leaves them on your Mac.</p>
+<p>The random ID stays until you delete the app's preferences. Settings stay in the app's preferences until you delete them; deleting the app alone leaves them on your Mac. You can also revoke access for Ring Status in your Oura account settings.</p>
 <h2>Contact</h2>
 <p>Questions: <a href="mailto:hello@ringstatus.app">hello@ringstatus.app</a></p>
 </main>
 <footer>
-<nav><a href="/">Home</a><a href="/privacy/" aria-current="page">Privacy</a><a href="/terms/">Terms</a><a class="icon" href="https://x.com/w_kocjan" target="_blank" rel="noopener" aria-label="@w_kocjan on X"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a class="icon" href="https://github.com/wkocjan/ringstatus" target="_blank" rel="noopener" aria-label="Ring Status on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a></nav>
+<nav><a href="/">Home</a><a href="/changelog/">Changelog</a><a href="/privacy/" aria-current="page">Privacy</a><a href="/terms/">Terms</a><a class="icon" href="https://x.com/w_kocjan" target="_blank" rel="noopener" aria-label="@w_kocjan on X"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a class="icon" href="https://github.com/wkocjan/ringstatus" target="_blank" rel="noopener" aria-label="Ring Status on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a></nav>
 <span>Not affiliated with Oura.</span>
 </footer>
 </body>

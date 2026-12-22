@@ -62,6 +62,7 @@
 <p>See how you slept without picking up your phone, and take a break when you’ve sat too long.</p>
 <div class="get">
 <a class="cta" href="/download" onclick="plausible('Download')">Download for Mac</a>
+<span class="price">Free</span>
 <span class="req">
 <button type="button" aria-label="Requirements" aria-describedby="req-tip" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
 <span class="tip" role="tooltip" id="req-tip">Needs an Oura ring and a Mac with macOS 14 or later.</span>
@@ -73,7 +74,7 @@
 <div class="extras">
 <button type="button" class="item" id="ring-item" aria-label="Ring Status" aria-expanded="true" aria-controls="panel"><svg class="ring" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#ff9f0a" stroke-opacity=".3" stroke-width="2"/><path d="M8 2a6 6 0 1 1-6 6" fill="none" stroke="#ff9f0a" stroke-width="2" stroke-linecap="round"/></svg></button>
 <span class="battery" aria-hidden="true"></span>
-<span class="clock" aria-hidden="true">Thu 10 Dec&ensp;9:41</span>
+<span class="clock" aria-hidden="true"></span>
 </div>
 </div>
 <section class="panel" id="panel" aria-label="Ring Status panel (demo)">
@@ -85,24 +86,23 @@
 </div>
 <div class="gear-wrap">
 <button type="button" class="gear" id="gear" aria-label="Settings" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
-<div class="menu" id="gear-menu" role="menu" aria-label="Settings" hidden>
-<button type="button" role="menuitem" data-action="breathe">Breathe for 1 Minute<kbd>⌘B</kbd></button>
+<div class="menu" id="gear-menu" tabindex="-1" role="menu" aria-label="Settings" hidden>
 <div class="sub">
-<button type="button" role="menuitem" aria-haspopup="menu" data-action="exercise-menu">Exercise<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-<div class="menu" role="menu" aria-label="Exercise">
+<button type="button" role="menuitem" aria-haspopup="menu" data-action="exercise-menu">Take a Break<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+<div class="menu" role="menu" aria-label="Take a Break">
+<button type="button" role="menuitem" data-action="breathe">60s breathing</button>
 <button type="button" role="menuitem" data-exercise="squats">10 squats</button>
 <button type="button" role="menuitem" data-exercise="pushUps">10 push-ups</button>
 <button type="button" role="menuitem" data-exercise="plank">30s plank</button>
 </div>
 </div>
 <hr>
-<button type="button" role="menuitemcheckbox" aria-checked="true" data-action="toggle">Nudge Notifications</button>
+<button type="button" role="menuitemcheckbox" aria-checked="true" data-action="toggle">Enable Notifications</button>
 <button type="button" role="menuitemcheckbox" aria-checked="true" data-action="toggle">Open at Login</button>
 <hr>
 <button type="button" role="menuitem" data-action="sign-out">Sign Out</button>
 <hr>
 <button type="button" role="menuitem" data-action="close">Check for Updates…</button>
-<button type="button" role="menuitem" data-action="close">Website</button>
 <button type="button" role="menuitem" data-action="quit">Quit Ring Status<kbd>⌘Q</kbd></button>
 </div>
 </div>
@@ -127,6 +127,7 @@
 <h3>Last night</h3>
 <div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Sleep<span>7h 42m</span></div>
 <div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>Resting heart rate<span>52 bpm</span></div>
+<div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>Temperature<span>+0.5 °F</span></div>
 <div class="p-divider"></div>
 <h3>Today</h3>
 <div class="stat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/></svg>Steps<span>1,266</span></div>
@@ -157,10 +158,25 @@
 <h2>Calm down between meetings</h2>
 <p>Stress going up? One minute of guided breathing at your desk.</p>
 </article>
+<article class="feature wide">
+<div class="scene chat" aria-hidden="true">
+<span class="ask">Did I sleep better last night?</span>
+<span class="answer">Yes. Your sleep score was 84, up from 72 the night before.</span>
+</div>
+<h2>Ask Claude or ChatGPT about your health</h2>
+<p>Connect their Mac apps from the gear menu, over a local MCP server. No API keys.</p>
+</article>
+<article class="feature wide">
+<div class="scene alerts" aria-hidden="true">
+<div class="alert"><img src="/icon-152.png" alt="" width="36" height="36"><span><b>Time to move</b>Still for 1h 5m.</span><time>now</time></div>
+</div>
+<h2>Your Mac tells you when to move</h2>
+<p>Also when your stress goes up, or when your ring needs charging.</p>
+</article>
 </div>
 </main>
 <footer>
-<nav><a href="/" aria-current="page">Home</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a class="icon" href="https://x.com/w_kocjan" target="_blank" rel="noopener" aria-label="@w_kocjan on X"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a class="icon" href="https://github.com/wkocjan/ringstatus" target="_blank" rel="noopener" aria-label="Ring Status on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a></nav>
+<nav><a href="/" aria-current="page">Home</a><a href="/changelog/">Changelog</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a class="icon" href="https://x.com/w_kocjan" target="_blank" rel="noopener" aria-label="@w_kocjan on X"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a class="icon" href="https://github.com/wkocjan/ringstatus" target="_blank" rel="noopener" aria-label="Ring Status on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a></nav>
 <span>Not affiliated with Oura.</span>
 </footer>
 </body>

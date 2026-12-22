@@ -112,3 +112,72 @@ import Testing
         #expect(!OuraStore.isCurrent(midnight.addingTimeInterval(-60), now: midnight.addingTimeInterval(60)))
     }
 }
+
+@Suite struct TemperatureTests {
+    @Test func showsTheDifferenceWithItsSign() {
+        #expect(Format.temperature(0.3, unit: .celsius) == "+0.3 °C")
+        #expect(Format.temperature(-0.12, unit: .celsius) == "−0.1 °C")
+        #expect(Format.temperature(-0.02, unit: .celsius) == "0.0 °C")
+    }
+
+    @Test func convertsDifferencesToFahrenheit() {
+        #expect(Format.temperature(0.5, unit: .fahrenheit) == "+0.9 °F")
+    }
+}
+
+@Suite struct DaysChartTests {
+    func chart(_ values: [Double?], _ style: DaysChart.Style = .bars) -> DaysChart {
+        DaysChart(days: values.map { _ in .now }, values: values, color: .teal, style: style, label: { "\($0)" })
+    }
+
+    @Test func barsStartAtZero() {
+        #expect(chart([50, 100]).scale.base == 0)
+        #expect(chart([50, nil, 100]).scale.heights == [0.5, nil, 1])
+    }
+
+    @Test func negativeBarsHangFromZero() {
+        let scale = chart([-1, 3]).scale
+        #expect(scale.base == 0.25)
+        #expect(scale.heights == [0, 1])
+    }
+
+    @Test func lineUsesTheRangeOfItsValues() {
+        #expect(chart([50, 52, 54], .line).scale.heights == [0, 0.5, 1])
+        #expect(chart([52, 52], .line).scale.heights == [0.5, 0.5])
+    }
+
+    @Test func allZerosDrawAtTheBaseline() {
+        #expect(chart([0, 0]).scale.heights == [0, 0])
+    }
+
+    @Test func oneDayIsNotAChart() {
+        #expect(!chart([nil, 52]).isWorthShowing)
+        #expect(chart([51, 52]).isWorthShowing)
+    }
+}
+
+@Suite struct LowBatteryTests {
+    let now = Date(timeIntervalSince1970: 1_000_000)
+    func nudge(_ level: Int, charging: Bool = false, hoursAgo: Double = 1) -> Nudge? {
+        Nudge.lowBattery(Battery(level: level, isCharging: charging, readAt: now.addingTimeInterval(-hoursAgo * 3600)), now: now)
+    }
+
+    @Test func lowBatteryAsksForACharge() {
+        #expect(nudge(20) == .charge(level: 20))
+        #expect(nudge(21) == nil)
+    }
+
+    @Test func aChargingRingIsLeftAlone() {
+        #expect(nudge(10, charging: true) == nil)
+    }
+
+    @Test func anOldReadingMayBeFromBeforeACharge() {
+        #expect(nudge(10, hoursAgo: 7) == nil)
+        #expect(Nudge.lowBattery(Battery(level: 10, isCharging: false), now: now) == nil)
+    }
+
+    @Test func remindsOnceADay() {
+        #expect(NudgeNotifier.quietPeriod(.charge) == 24 * 3600)
+        #expect(NudgeNotifier.quietPeriod(.move) == 3600)
+    }
+}

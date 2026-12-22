@@ -4,17 +4,20 @@ import UserNotifications
 
 /// Something worth doing right now, worked out from the ring's latest data.
 enum Nudge: Equatable {
-    enum Kind: String, CaseIterable { case move, breathe }
+    enum Kind: String, CaseIterable { case move, breathe, charge }
 
     /// Still for this many minutes in a row.
     case move(minutes: Int)
     /// High stress rose by this many minutes within the last hour.
     case breathe(minutes: Int)
+    /// The ring's battery is low. Only a notification: the panel and the menu bar icon already show it.
+    case charge(level: Int)
 
     var kind: Kind {
         switch self {
         case .move: .move
         case .breathe: .breathe
+        case .charge: .charge
         }
     }
 
@@ -22,6 +25,7 @@ enum Nudge: Equatable {
         switch self {
         case .move: "figure.walk"
         case .breathe: "wind"
+        case .charge: "battery.25percent"
         }
     }
 
@@ -29,6 +33,7 @@ enum Nudge: Equatable {
         switch self {
         case .move: "Time to move"
         case .breathe: "Time to breathe"
+        case .charge: "Charge your ring"
         }
     }
 
@@ -36,6 +41,7 @@ enum Nudge: Equatable {
         switch self {
         case .move(let minutes): "Still for \(Format.duration(minutes: minutes))."
         case .breathe(let minutes): "Stress up \(Format.duration(minutes: minutes)) this hour."
+        case .charge(let level): "Battery at \(level)%."
         }
     }
 
@@ -48,6 +54,12 @@ enum Nudge: Equatable {
         ]
         .compactMap { $0 }
         .filter { !NudgeSnooze.isSnoozed($0.kind) }
+    }
+
+    /// Oura has the battery level from the last sync with the phone, so an old reading may be from before a charge.
+    static func lowBattery(_ battery: Battery?, now: Date = .now) -> Nudge? {
+        guard let battery, battery.isLow, let readAt = battery.readAt, now.timeIntervalSince(readAt) < 6 * 3600 else { return nil }
+        return .charge(level: battery.level)
     }
 
     /// Minutes since the last real break at the end of today's 5-minute activity classes,
@@ -146,7 +158,9 @@ enum NudgeNotifier {
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [enabledKey: true])
     }
-    private static let quietPeriod: TimeInterval = 60 * 60
+
+    /// A low battery lasts for hours, so it is worth one reminder a day.
+    nonisolated static func quietPeriod(_ kind: Nudge.Kind) -> TimeInterval { kind == .charge ? 24 * 3600 : 3600 }
     /// Nudges in the latest snapshot.
     private static var current: Set<Nudge.Kind> = []
     /// Nudges already notified (or skipped for the quiet period) since they appeared.
@@ -159,12 +173,14 @@ enum NudgeNotifier {
     static func update(_ nudges: [Nudge]) {
         current = Set(nudges.map(\.kind))
         handled.formIntersection(current)
+        // A battery that stays low is worth another reminder once its quiet period ends.
+        handled.remove(.charge)
         for kind in deliveries.keys where !current.contains(kind) { deliveries.removeValue(forKey: kind)?.cancel() }
         guard isEnabled, isUserAtMac else { return }
         for nudge in nudges where !handled.contains(nudge.kind) && deliveries[nudge.kind] == nil {
             let elapsed = Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: lastKey(nudge.kind))
             if elapsed < 0 { UserDefaults.standard.removeObject(forKey: lastKey(nudge.kind)) }
-            if elapsed >= 0, elapsed <= quietPeriod {
+            if elapsed >= 0, elapsed <= quietPeriod(nudge.kind) {
                 handled.insert(nudge.kind)
                 continue
             }
@@ -199,6 +215,20 @@ enum NudgeNotifier {
         }
         handled.insert(nudge.kind)
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastKey(nudge.kind))
+    }
+
+    /// Turned off for Ring Status in System Settings; only the user can turn them back on, there.
+    static func isDenied() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+
+    /// Asks for permission at once, instead of with the first nudge, or opens System Settings if it was refused before.
+    static func enable() async {
+        if await isDenied() {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=app.ringstatus")!)
+        } else {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        }
     }
 
     /// Shows a nudge right away, for the RINGSTATUS_TEST_NOTIFICATION hook.

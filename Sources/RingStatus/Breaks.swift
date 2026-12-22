@@ -20,7 +20,7 @@ struct BreakView: View {
 private struct BreakScreen<Symbol: View, Details: View>: View {
     let tint: Color
     let isDone: Bool
-    let finish: Nudge.Kind
+    let finish: Break.Activity
     let onEnd: () -> Void
     @ViewBuilder let symbol: Symbol
     @ViewBuilder let details: Details
@@ -43,7 +43,7 @@ private struct BreakScreen<Symbol: View, Details: View>: View {
             .allowsHitTesting(!isDone)
             .accessibilityHidden(isDone)
             if isDone {
-                DoneView(kind: finish, onClose: onEnd)
+                DoneView(activity: finish, onClose: onEnd)
                     .transition(.opacity)
             }
         }
@@ -72,7 +72,7 @@ private struct BreathingView: View {
             let progress = isInhaling ? cycle / Self.inhale : 1 - (cycle - Self.inhale) / Self.exhale
             let eased = 0.5 - cos(progress * .pi) / 2
 
-            BreakScreen(tint: .teal, isDone: remaining == 0, finish: .breathe, onEnd: onEnd) {
+            BreakScreen(tint: .teal, isDone: remaining == 0, finish: activeBreak.activity, onEnd: onEnd) {
                 Circle()
                     .fill(Color.teal.opacity(0.35))
                     .frame(width: 130, height: 130)
@@ -99,7 +99,7 @@ private struct ExerciseView: View {
         TimelineView(.periodic(from: activeBreak.startedAt, by: 0.25)) { context in
             let remaining = remaining(of: activeBreak, at: context.date)
 
-            BreakScreen(tint: .orange, isDone: activeBreak.isFinishedEarly || remaining == 0, finish: .move, onEnd: onEnd) {
+            BreakScreen(tint: .orange, isDone: activeBreak.isFinishedEarly || remaining == 0, finish: activeBreak.activity, onEnd: onEnd) {
                 if let remaining, let total = activeBreak.seconds {
                     Circle()
                         .trim(from: 0, to: remaining / Double(total))
@@ -131,7 +131,7 @@ private struct ExerciseView: View {
 
 /// The finish screen after a breathing break or an exercise; closes itself after a while.
 private struct DoneView: View {
-    let kind: Nudge.Kind
+    let activity: Break.Activity
     let onClose: () -> Void
     @State private var line: String
     @State private var appeared = false
@@ -140,12 +140,12 @@ private struct DoneView: View {
     /// How long the symbol takes to land; the text and button follow it.
     static let symbolDuration = 1.2
 
-    init(kind: Nudge.Kind, onClose: @escaping () -> Void) {
-        self.kind = kind
+    init(activity: Break.Activity, onClose: @escaping () -> Void) {
+        self.activity = activity
         self.onClose = onClose
-        let lines = switch kind {
-        case .breathe: ["Feeling better, right?", "Good reset.", "That was a good minute.", "Calmer already.", "Easier now?"]
-        case .move: ["Blood’s moving again.", "Feeling better, right?", "That counts. Nice.", "Wide awake now.", "Good one."]
+        let lines = switch activity {
+        case .breathing: ["Feeling better, right?", "Good reset.", "That was a good minute.", "Calmer already.", "Easier now?"]
+        case .exercise: ["Blood’s moving again.", "Feeling better, right?", "That counts. Nice.", "Wide awake now.", "Good one."]
         }
         _line = State(initialValue: lines.randomElement()!)
     }
@@ -153,9 +153,9 @@ private struct DoneView: View {
     var body: some View {
         VStack(spacing: 14) {
             Group {
-                switch kind {
-                case .breathe: RippleSymbol()
-                case .move: ClosingRing()
+                switch activity {
+                case .breathing: RippleSymbol()
+                case .exercise: ClosingRing()
                 }
             }
             .frame(height: 112)

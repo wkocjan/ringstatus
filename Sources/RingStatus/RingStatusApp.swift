@@ -2,6 +2,15 @@ import AppKit
 import SwiftUI
 
 @main
+enum Main {
+    /// `--mcp` runs the MCP server for Claude and ChatGPT before any app setup: no menu bar item, no updates, no keychain.
+    @MainActor static func main() {
+        let arguments = CommandLine.arguments.dropFirst()
+        if arguments.first == "--mcp" { MCPServer.run(for: arguments.dropFirst().first.flatMap(AIConnect.Client.init(rawValue:))) }
+        RingStatusApp.main()
+    }
+}
+
 struct RingStatusApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
@@ -76,7 +85,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         OuraStore.shared.start()
         _ = Updates.controller
         if TestHooks.signsIn { OuraStore.shared.signIn() }
-        if TestHooks.postsNotification { NudgeNotifier.post(.breathe(minutes: 12)) }
+        switch TestHooks.notification {
+        case .move: NudgeNotifier.post(.move(minutes: 65))
+        case .breathe: NudgeNotifier.post(.breathe(minutes: 30))
+        case .charge: NudgeNotifier.post(.charge(level: 14))
+        case nil: break
+        }
         if let appearance = TestHooks.appearance {
             NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
         }

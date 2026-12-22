@@ -42,7 +42,7 @@ main {
 
 /* Home */
 
-/* One screen on a laptop: the intro and the panel on top, the three features below. */
+/* One screen on a laptop: the intro, the panel and the three breaks; two more features below. */
 main:has(.bento) { display: flex; flex-direction: column; justify-content: center; }
 
 .bento {
@@ -127,6 +127,8 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 
 .req button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
+.price { margin-left: 4px; font-size: 15px; color: var(--text-secondary); }
+
 .req .tip {
   position: absolute;
   top: calc(100% + 10px);
@@ -169,6 +171,64 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--hairline);
 }
+
+.feature.wide { grid-column: span 3; }
+
+/* The two wide tiles show the feature instead of an icon. */
+.scene {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 164px;
+  margin-bottom: 18px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.chat { gap: 10px; background: rgba(255, 255, 255, 0.03); }
+.chat span { max-width: 88%; padding: 9px 14px; border-radius: 18px; }
+.chat .ask { align-self: flex-end; border-bottom-right-radius: 6px; background: #5b4bc4; color: #fff; }
+.chat .answer { align-self: flex-start; border-bottom-left-radius: 6px; background: #2a2a2e; color: var(--text); }
+
+.alerts {
+  align-items: center;
+  background:
+    radial-gradient(70% 90% at 10% 0%, rgba(120, 95, 240, 0.6), transparent 70%),
+    radial-gradient(60% 90% at 100% 100%, rgba(255, 150, 70, 0.4), transparent 70%),
+    #1b1640;
+}
+
+.alert {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 330px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: #2b2838;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+/* Two more notifications behind the first, as macOS stacks them. */
+.alert::before, .alert::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  height: 8px;
+  border-radius: 0 0 16px 16px;
+}
+.alert::before { left: 12px; right: 12px; background: #252231; }
+.alert::after { left: 24px; right: 24px; margin-top: 8px; background: #1f1c2b; }
+
+.alert img { border-radius: 9px; }
+.alert span { flex: 1; color: #d0ced8; }
+.alert b { display: block; color: var(--text); font-weight: 600; }
+.alert time { align-self: flex-start; font-size: 12px; color: #a5a2b3; }
 
 .feature .glyph {
   display: grid;
@@ -247,8 +307,8 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 
 /* The panel: a working copy of the app's MenuPanel at its real size (300pt wide, macOS dark). */
 
-/* Menu bar + the panel with its nudge (475px) + margins, so breaks and the closed panel don't resize the card. */
-.desktop { min-height: 529px; }
+/* Menu bar + the panel with its nudge (501px) + margins, so breaks and the closed panel don't resize the card. */
+.desktop { min-height: 555px; }
 
 .panel {
   --readiness: #64d2dc;
@@ -337,6 +397,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .menu button:hover kbd, .menu button:focus-visible kbd { color: rgba(255, 255, 255, 0.75); }
 .menu button > svg { width: 12px; height: 12px; margin-left: auto; stroke-width: 2.4; }
 .menu [aria-checked="true"]::before { content: ""; position: absolute; left: 8px; top: 7px; width: 8px; height: 4px; border: solid currentColor; border-width: 0 0 1.8px 1.8px; transform: rotate(-45deg); }
+.menu:focus { outline: none; }
 .sub { position: relative; }
 .sub > .menu { display: none; top: -5px; right: calc(100% - 2px); width: 150px; animation: none; }
 .sub:hover > .menu, .sub:focus-within > .menu { display: block; }
@@ -469,6 +530,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .doc h1 + p { margin-top: 12px; }
 
 .doc .date { margin: 8px 0 32px; font-size: 15px; color: var(--text-tertiary); }
+.doc h2 + .date { margin: 0 0 12px; }
 
 code { font: 0.88em ui-monospace, "SF Mono", Menlo, monospace; color: var(--text); }
 
@@ -502,7 +564,7 @@ footer a.icon { display: inline-flex; align-items: center; }
 
 @media (max-width: 940px) {
   .bento { grid-template-columns: 1fr; max-width: 520px; padding: 20px 0 32px; gap: 12px; }
-  .intro, .desktop, .feature { grid-column: auto; }
+  .intro, .desktop, .feature, .feature.wide { grid-column: auto; }
   /* Below the two-column layout the intro sits on the page, left-aligned, without a card. */
   .intro { padding: 24px 4px 40px; border: 0; background: none; }
   .intro img.icon { width: 64px; height: 64px; margin: 0 0 22px -6px; }
@@ -517,10 +579,13 @@ footer a.icon { display: inline-flex; align-items: center; }
 
 /* On a phone the intro is smaller, so the panel shows on the first screen. */
 @media (max-width: 600px) {
+  .sub > .menu { top: 100%; right: 8px; }
   .intro { padding: 28px 0 36px; }
   .intro img.icon { width: 56px; height: 56px; margin-bottom: 18px; }
   .intro p { font-size: 18px; }
   .get { margin-top: 22px; }
+  .scene { padding: 0 14px; }
+  .req .tip { left: auto; right: -24px; transform: none; }
 }
 
 

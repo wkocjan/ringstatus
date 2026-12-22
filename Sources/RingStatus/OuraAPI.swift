@@ -5,37 +5,43 @@ struct DayScores {
     var readiness: Int?
     var sleep: Int?
     var activity: Int?
+    /// The main sleep that ended this day, and the lowest heart rate in it.
+    var sleepDuration: TimeInterval?
+    var restingHeartRate: Int?
+    /// The night's difference from the user's usual temperature, in °C.
+    var temperatureDeviation: Double?
+    var steps: Int?
+    /// Active calories as a share of Oura's daily target; grows through the day.
+    var moveGoal: Double?
+    var stress: Stress?
 }
 
 /// Everything the panel shows, from one load.
 struct Snapshot {
-    /// The last seven days, today last.
+    /// The last fourteen days, today last.
     let days: [DayScores]
-    /// Last night's main sleep.
-    let sleepDuration: TimeInterval?
-    let restingHeartRate: Int?
-    var stress: Stress?
+    /// The last seven, for the scores.
+    var week: [DayScores] { days.suffix(7) }
     var battery: Battery?
-    var steps: Int?
-    /// Today's active calories as a share of Oura's daily target; grows through the day.
-    var moveGoal: Double?
     /// Most pressing first; worked out by the store, not read from Oura.
     var nudges: [Nudge] = []
     /// Today's 5-minute activity classes and when they start, for the move nudge.
     var activityClasses: String?
     var activityStart: Date?
     var today: DayScores { days.last! }
+    var stress: Stress? { today.stress }
 }
 
 struct Stress {
     let highSeconds: Int
-    /// Oura's verdict so far today: restored, normal or stressful.
+    /// Oura's verdict on the day, so far when it's today: restored, normal or stressful.
     let summary: String?
 }
 
 struct Battery {
     let level: Int
     let isCharging: Bool
+    var readAt: Date?
     var isLow: Bool { level <= 20 && !isCharging }
 }
 
@@ -47,11 +53,11 @@ struct OuraAPI {
     func snapshot() async throws -> Snapshot {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
-        let days = (0..<7).reversed().map { calendar.date(byAdding: .day, value: -$0, to: today)! }
+        let days = (0..<14).reversed().map { calendar.date(byAdding: .day, value: -$0, to: today)! }
         // end_date is treated as exclusive by some endpoints, so ask one day past today.
         let range = (start: Self.dayString(days[0]), end: Self.dayString(calendar.date(byAdding: .day, value: 1, to: today)!))
 
-        async let readiness: [DailyScore] = fetch("daily_readiness", range)
+        async let readiness: [ReadinessDay] = fetch("daily_readiness", range)
         async let sleepScores: [DailyScore] = fetch("daily_sleep", range)
         async let activity: [ActivityDay] = fetch("daily_activity", range)
         async let periods: [SleepPeriod] = fetch("sleep", range)
@@ -59,39 +65,43 @@ struct OuraAPI {
         // Battery needs a scope older sign-ins didn't grant; without it the panel just leaves battery out.
         async let battery: [BatteryLevel]? = fetchBattery()
 
-        func byDay(_ scores: [DailyScore]) -> [String: Int] {
-            Dictionary(scores.compactMap { s in s.score.map { (s.day, $0) } }, uniquingKeysWith: { _, last in last })
-        }
         let activityDays = try await activity
-        let r = byDay(try await readiness), s = byDay(try await sleepScores)
-        let a = byDay(activityDays.map { DailyScore(day: $0.day, score: $0.score) })
+        let readinessDays = try await readiness
+        let sleepDays = try await sleepScores
+        let sleepPeriods = try await periods
+        let stressDays = try await stress
         let scores = days.map { day in
             let key = Self.dayString(day)
-            return DayScores(day: day, readiness: r[key], sleep: s[key], activity: a[key])
+            // Naps and short rests don't count as the night.
+            let night = sleepPeriods
+                .filter { $0.day == key && $0.type == "long_sleep" }
+                .max { ($0.total_sleep_duration ?? 0) < ($1.total_sleep_duration ?? 0) }
+            let active = activityDays.first { $0.day == key }
+            return DayScores(
+                day: day,
+                readiness: readinessDays.last { $0.day == key && $0.score != nil }?.score,
+                sleep: sleepDays.last { $0.day == key && $0.score != nil }?.score,
+                activity: activityDays.last { $0.day == key && $0.score != nil }?.score,
+                sleepDuration: night?.total_sleep_duration.map(TimeInterval.init),
+                restingHeartRate: night?.lowest_heart_rate,
+                temperatureDeviation: readinessDays.last { $0.day == key }?.temperature_deviation,
+                steps: active?.steps,
+                moveGoal: active.flatMap { a in a.target_calories.flatMap { $0 > 0 ? Double(a.active_calories ?? 0) / Double($0) : nil } },
+                stress: stressDays.first { $0.day == key }.flatMap { s in
+                    s.stress_high.map { Stress(highSeconds: $0, summary: s.day_summary) }
+                })
         }
 
         let todayKey = Self.dayString(today)
-        // Last night is the main sleep that ended today; naps and short rests don't count.
-        let lastNight = try await periods
-            .filter { $0.day == todayKey && $0.type == "long_sleep" }
-            .max { ($0.total_sleep_duration ?? 0) < ($1.total_sleep_duration ?? 0) }
-        let todayStress = try await stress.first { $0.day == todayKey }.flatMap { s in
-            s.stress_high.map { Stress(highSeconds: $0, summary: s.day_summary) }
-        }
         let latestBattery = await battery?.max { $0.timestamp < $1.timestamp }.map {
-            Battery(level: $0.level, isCharging: $0.charging == true || $0.in_charger == true)
+            Battery(level: $0.level, isCharging: $0.charging == true || $0.in_charger == true, readAt: RingHistory.timestamp($0.timestamp))
         }
         let todayActivity = activityDays.first { $0.day == todayKey }
         return Snapshot(
             days: scores,
-            sleepDuration: lastNight?.total_sleep_duration.map(TimeInterval.init),
-            restingHeartRate: lastNight?.lowest_heart_rate,
-            stress: todayStress,
             battery: latestBattery,
-            steps: todayActivity?.steps,
-            moveGoal: todayActivity.flatMap { a in a.target_calories.flatMap { $0 > 0 ? Double(a.active_calories ?? 0) / Double($0) : nil } },
             activityClasses: todayActivity?.class_5_min,
-            activityStart: todayActivity.flatMap { Self.parseDate($0.timestamp) })
+            activityStart: todayActivity.flatMap { RingHistory.timestamp($0.timestamp) })
     }
 
     private func fetchBattery() async -> [BatteryLevel]? {
@@ -104,45 +114,114 @@ struct OuraAPI {
     }
 
     private func fetch<T: Decodable>(_ collection: String, _ range: (start: String, end: String)) async throws -> [T] {
-        try await fetch(collection, query: [.init(name: "start_date", value: range.start), .init(name: "end_date", value: range.end)])
+        try await fetch(collection, query: Self.dates(from: range.start, to: range.end))
+    }
+
+    private static func dates(from start: String, to end: String) -> [URLQueryItem] {
+        [.init(name: "start_date", value: start), .init(name: "end_date", value: end)]
+    }
+
+    /// Raw documents for the MCP server's history, by their key in a saved day, and the keys that failed but may load later.
+    /// `only` limits it to those optional collections.
+    func history(from start: String, to end: String, only: Set<String>? = nil) async throws -> (documents: [String: [RingHistory.Document]], failed: Set<String>) {
+        var fetched: [String: [RingHistory.Document]] = [:]
+        var failed: Set<String> = []
+        if only == nil {
+            for (collection, key) in RingHistory.collections {
+                fetched[key] = try await documents(collection, from: start, to: end)
+            }
+        }
+        for (collection, key) in RingHistory.optionalCollections.merging(["heartrate": "heart_rate"], uniquingKeysWith: { $1 }) where only?.contains(key) != false {
+            fetched[key] = try await optional(collection) {
+                if key == "heart_rate" { return try await heartRate(from: start) }
+                return try await documents(collection, from: start, to: end, retriesUnauthorized: false)
+            }
+            if fetched[key] == nil, !Self.refused.contains(collection) { failed.insert(key) }
+        }
+        return (fetched, failed)
+    }
+
+    /// Nil when the collection can't be loaded, so one failing endpoint doesn't cost the rest of the history.
+    private func optional(_ collection: String, load: () async throws -> [RingHistory.Document]) async throws -> [RingHistory.Document]? {
+        guard !Self.refused.contains(collection) else { return nil }
+        do {
+            return try await load()
+        } catch {
+            try Task.checkCancellation()
+            NSLog("RingStatus %@ unavailable: %@", collection, String(describing: error))
+            if case OuraError.http(let status) = error, [400, 401, 403, 404].contains(status) { Self.refused.insert(collection) }
+            return nil
+        }
+    }
+
+    /// Optional collections Oura refused since launch, so they aren't asked for on every refresh.
+    private static var refused: Set<String> = []
+    static func forgetRefusals() { refused = [] }
+
+    private func documents(_ collection: String, from start: String, to end: String, retriesUnauthorized: Bool = true) async throws -> [RingHistory.Document] {
+        try await pages(collection, Self.dates(from: start, to: end), retriesUnauthorized: retriesUnauthorized).flatMap { page in
+            guard let page = try JSONSerialization.jsonObject(with: page) as? RingHistory.Document,
+                  let items = page["data"] as? [RingHistory.Document]
+            else { throw CocoaError(.coderReadCorrupt) }
+            return items
+        }
+    }
+
+    /// Samples come every few minutes, so they are asked for a month at a time and averaged off the main thread.
+    private func heartRate(from start: String) async throws -> [RingHistory.Document] {
+        var pages: [Data] = []
+        for month in RingHistory.months(from: RingHistory.date(start)!, to: .now) {
+            let range = [URLQueryItem(name: "start_datetime", value: month.start.ISO8601Format()), URLQueryItem(name: "end_datetime", value: month.end.ISO8601Format())]
+            pages += try await self.pages("heartrate", range, retriesUnauthorized: false)
+        }
+        let samples = pages
+        let averages = try await Task.detached { try RingHistory.heartRateAverages(samples) }.value
+        return averages.map { ["day": $0.key, "average_bpm_15_min": $0.value.map { $0 as Any? ?? NSNull() }] }
+    }
+
+    private func pages(_ collection: String, _ range: [URLQueryItem], retriesUnauthorized: Bool) async throws -> [Data] {
+        struct Next: Decodable { let next_token: String? }
+        var pages: [Data] = []
+        var nextToken: String?
+        repeat {
+            let query = range + (nextToken.map { [URLQueryItem(name: "next_token", value: $0)] } ?? [])
+            let data = try await load(collection, query: query, retriesUnauthorized: retriesUnauthorized)
+            pages.append(data)
+            nextToken = try JSONDecoder().decode(Next.self, from: data).next_token
+        } while nextToken != nil
+        return pages
     }
 
     private func fetch<T: Decodable>(_ collection: String, query: [URLQueryItem]) async throws -> [T] {
+        try JSONDecoder().decode(Page<T>.self, from: await load(collection, query: query)).data
+    }
+
+    private func load(_ collection: String, query: [URLQueryItem], retriesUnauthorized: Bool = true) async throws -> Data {
         var url = URLComponents(string: "https://api.ouraring.com/v2/usercollection/\(collection)")!
         url.queryItems = query
         var request = URLRequest(url: url.url!)
         let token = try await auth.accessToken()
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let data: Data
         do {
-            data = try await OuraAuth.send(request)
-        } catch OuraError.http(401) {
+            return try await OuraAuth.send(request)
+        } catch OuraError.http(401) where retriesUnauthorized {
             request.setValue("Bearer \(try await auth.accessToken(replacing: token))", forHTTPHeaderField: "Authorization")
-            data = try await OuraAuth.send(request)
+            return try await OuraAuth.send(request)
         }
-        return try JSONDecoder().decode(Page<T>.self, from: data).data
     }
 
-    private static func dayString(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
-    }
-
-    private static func parseDate(_ text: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: text) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: text)
-    }
+    private static func dayString(_ date: Date) -> String { RingHistory.day(date) }
 }
 
 private struct DailyScore: Decodable {
     let day: String
     let score: Int?
+}
+
+private struct ReadinessDay: Decodable {
+    let day: String
+    let score: Int?
+    let temperature_deviation: Double?
 }
 
 private struct SleepPeriod: Decodable {

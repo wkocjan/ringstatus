@@ -29,11 +29,13 @@ final class OuraAuth: NSObject {
     private static let authorizeURL = URL(string: "https://cloud.ouraring.com/oauth/authorize")!
     private static let redirectScheme = "app.ringstatus"
     private static let redirectURI = "\(redirectScheme)://oauth/callback"
-    private static let scope = "daily ring_configuration"
+    private static let scope = "daily ring_configuration workout heartrate tag session spo2 stress"
     private static let userAgent = "RingStatus/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")"
     nonisolated private static let unfinished = "Sign-in didn’t finish. Try again."
 
     var hasTokens: Bool { tokens != nil }
+    /// Signed in before the app asked for everything in `scope`; only a new sign-in adds the rest.
+    var needsNewConsent: Bool { tokens.map { $0.scope != Self.scope } ?? false }
     var hasClient: Bool { Client.id != nil && Client.tokenURL != nil }
 
     func signIn() async throws {
@@ -50,7 +52,10 @@ final class OuraAuth: NSObject {
             .init(name: "code_challenge", value: Self.challenge(for: verifier)),
             .init(name: "code_challenge_method", value: "S256"),
         ]
+        let started = session
         let callback = try await authenticate(url: authorize.url!)
+        // Signed out while Oura's page was open: finishing it must not sign back in.
+        guard session == started else { throw CancellationError() }
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first(where: { $0.name == name })?.value }
         guard value("state") == state else { throw OuraError.message(Self.unfinished) }
@@ -120,9 +125,16 @@ final class OuraAuth: NSObject {
         }
         let body = try JSONDecoder().decode(Body.self, from: data)
         let fresh = Tokens(accessToken: body.access_token,
-                           refreshToken: body.refresh_token ?? tokens?.refreshToken,
-                           expiresAt: Date().addingTimeInterval(body.expires_in ?? 86_400))
+                           refreshToken: body.refresh_token ?? (grant == "refresh_token" ? tokens?.refreshToken : nil),
+                           expiresAt: Date().addingTimeInterval(body.expires_in ?? 86_400),
+                           scope: grant == "authorization_code" ? Self.scope : tokens?.scope)
         guard session == started else { throw CancellationError() }
+        if grant == "authorization_code" {
+            // A refresh still running for the previous sign-in must not overwrite these tokens.
+            session += 1
+            tokenRefresh?.cancel()
+            tokenRefresh = nil
+        }
         tokens = fresh
         persist(fresh)
         return fresh
@@ -215,6 +227,8 @@ private struct Tokens: Codable, Sendable {
     let accessToken: String
     let refreshToken: String?
     let expiresAt: Date
+    /// What the sign-in asked for; nil for sign-ins older than this field.
+    let scope: String?
 }
 
 private enum TokenStore {
