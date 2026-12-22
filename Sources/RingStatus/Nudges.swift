@@ -50,7 +50,7 @@ enum Nudge: Equatable {
     static func current(for snapshot: Snapshot) -> [Nudge] {
         [
             snapshot.stress.flatMap { StressHistory.record(highSeconds: $0.highSeconds) },
-            snapshot.battery?.isCharging == true ? nil : stillness(classes: snapshot.activityClasses, start: snapshot.activityStart),
+            snapshot.battery?.isCharging == true || snapshot.isResting ? nil : stillness(classes: snapshot.activityClasses, start: snapshot.activityStart),
         ]
         .compactMap { $0 }
         .filter { !NudgeSnooze.isSnoozed($0.kind) }

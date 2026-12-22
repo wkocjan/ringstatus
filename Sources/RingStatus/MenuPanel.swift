@@ -96,6 +96,9 @@ struct MenuPanel: View {
 
     private func loaded(_ snapshot: Snapshot) -> some View {
         VStack(alignment: .leading, spacing: 0) {
+            if snapshot.isResting {
+                RestModeBar()
+            }
             if let nudge = snapshot.nudges.first {
                 NowSection(nudge: nudge, onBreathe: store.startBreathing, onExercise: store.startExercise,
                            onDismiss: { store.snooze(nudge.kind) })

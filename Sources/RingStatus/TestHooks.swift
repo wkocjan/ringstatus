@@ -4,7 +4,7 @@ import Foundation
 enum TestHooks {
     private static let environment = ProcessInfo.processInfo.environment
 
-    /// loaded | nudges | synced-pending | loading | failed | signed-out | missing-client: a state without the network.
+    /// loaded | nudges | resting | synced-pending | loading | failed | signed-out | missing-client: a state without the network.
     static let fixture = environment["RINGSTATUS_FIXTURE"]
     /// A path: writes the open panel to it as PNG, and the menu bar icon next to it as `-menubar.png`.
     static let snapshotPath = environment["RINGSTATUS_SNAPSHOT"]

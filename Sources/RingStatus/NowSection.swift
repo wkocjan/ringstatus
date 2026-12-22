@@ -43,6 +43,26 @@ struct NowSection: View {
     }
 }
 
+/// Says that Oura's Rest Mode is on, which is why there is no activity score.
+struct RestModeBar: View {
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "moon.zzz.fill")
+                .font(.system(size: 12))
+                .foregroundStyle(.indigo)
+            Text("Rest mode is on. Take it easy.")
+                .font(.system(size: 12, weight: .medium))
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 28)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.indigo.opacity(0.22)))
+        .padding(.top, 5)
+        .padding(.bottom, 7)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct ChipButton: View {
     let label: String
     let action: () -> Void

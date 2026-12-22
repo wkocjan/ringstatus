@@ -181,3 +181,35 @@ import Testing
         #expect(NudgeNotifier.quietPeriod(.move) == 3600)
     }
 }
+
+@Suite struct RestModeTests {
+    let now = RingHistory.timestamp("2026-12-22T18:00:00+00:00")!
+
+    @Test func openPeriodIsResting() {
+        #expect(OuraAPI.isResting([["start_day": "2026-12-20", "end_day": NSNull(), "end_time": NSNull()]], now: now))
+        #expect(OuraAPI.isResting([["start_day": "2026-12-20"]], now: now))
+    }
+
+    @Test func endedPeriodIsNot() {
+        #expect(!OuraAPI.isResting([["start_day": "2026-12-20", "end_day": "2026-12-21"]], now: now))
+        #expect(!OuraAPI.isResting([["start_day": "2026-12-20", "end_day": "2026-12-22", "end_time": "2026-12-22T09:00:00+00:00"]], now: now))
+        #expect(!OuraAPI.isResting([], now: now))
+    }
+
+    @Test func onlyTheLatestPeriodCounts() {
+        #expect(!OuraAPI.isResting([["start_day": "2026-11-01"], ["start_day": "2026-12-01", "end_day": "2026-12-03"]], now: now))
+        let sameDay: [RingHistory.Document] = [
+            ["start_day": "2026-12-22", "start_time": "2026-12-22T12:00:00+00:00"],
+            ["start_day": "2026-12-22", "start_time": "2026-12-22T08:00:00+00:00", "end_day": "2026-12-22", "end_time": "2026-12-22T09:00:00+00:00"],
+        ]
+        #expect(OuraAPI.isResting(sameDay, now: now))
+    }
+
+    @Test func noMoveNudgeWhileResting() {
+        let start = Date.now.addingTimeInterval(-3600)
+        var snapshot = Snapshot(days: [DayScores(day: start)], activityClasses: String(repeating: "2", count: 12), activityStart: start)
+        #expect(Nudge.stillness(classes: snapshot.activityClasses, start: snapshot.activityStart) != nil)
+        snapshot.isResting = true
+        #expect(Nudge.current(for: snapshot).isEmpty)
+    }
+}

@@ -28,6 +28,8 @@ struct Snapshot {
     /// Today's 5-minute activity classes and when they start, for the move nudge.
     var activityClasses: String?
     var activityStart: Date?
+    /// Oura's Rest Mode is on, so there is no activity score and moving isn't asked for.
+    var isResting = false
     var today: DayScores { days.last! }
     var stress: Stress? { today.stress }
 }
@@ -97,11 +99,34 @@ struct OuraAPI {
             Battery(level: $0.level, isCharging: $0.charging == true || $0.in_charger == true, readAt: RingHistory.timestamp($0.timestamp))
         }
         let todayActivity = activityDays.first { $0.day == todayKey }
+        // After the rest, so a refusal here can only mean Rest Mode itself, never an expired token.
+        // A period can have started long before the fourteen days.
+        let restModePeriods = try await optional("rest_mode_period") {
+            try await documents("rest_mode_period", from: Self.dayString(calendar.date(byAdding: .year, value: -1, to: today)!), to: range.end, retriesUnauthorized: false)
+        }
         return Snapshot(
             days: scores,
             battery: latestBattery,
             activityClasses: todayActivity?.class_5_min,
-            activityStart: todayActivity.flatMap { RingHistory.timestamp($0.timestamp) })
+            activityStart: todayActivity.flatMap { RingHistory.timestamp($0.timestamp) },
+            isResting: Self.isResting(restModePeriods ?? []))
+    }
+
+    /// Whether the latest Rest Mode period is still open.
+    nonisolated static func isResting(_ periods: [RingHistory.Document], now: Date = .now) -> Bool {
+        let today = RingHistory.day(now)
+        let latest = periods
+            .filter { ($0["start_day"] as? String).map { $0 <= today } ?? false }
+            .max { startOrder($0) < startOrder($1) }
+        guard let latest else { return false }
+        if let end = (latest["end_time"] as? String).flatMap(RingHistory.timestamp) { return end > now }
+        guard let endDay = latest["end_day"] as? String else { return true }
+        return endDay > today
+    }
+
+    /// Two periods can start on the same day; the day comes first, as the time may be missing.
+    nonisolated private static func startOrder(_ period: RingHistory.Document) -> (String, Date) {
+        (period["start_day"] as? String ?? "", (period["start_time"] as? String).flatMap(RingHistory.timestamp) ?? .distantPast)
     }
 
     private func fetchBattery() async -> [BatteryLevel]? {

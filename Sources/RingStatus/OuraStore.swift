@@ -319,6 +319,11 @@ final class OuraStore {
                                 nudges: [.move(minutes: 65)])
             updatedAt = Date()
             phase = .loaded
+        case "resting":
+            days[13].activity = nil
+            snapshot = Snapshot(days: days, battery: Battery(level: 82, isCharging: false), isResting: true)
+            updatedAt = Date()
+            phase = .loaded
         case "synced-pending":
             days[13] = DayScores(day: today)
             snapshot = Snapshot(days: days)
