@@ -42,7 +42,7 @@ main {
 
 /* Home */
 
-/* One screen on a laptop: the intro, the panel and the three breaks; two more features below. */
+/* The intro and the panel, then two rows that alternate a wide and a narrow tile. */
 main:has(.bento) { display: flex; flex-direction: column; justify-content: center; }
 
 .bento {
@@ -164,89 +164,153 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
   .cta:hover { background: #ffa961; }
 }
 
+/* Every tile has its own layout; the picture fills the whole tile. */
 .feature {
+  position: relative;
   grid-column: span 2;
-  padding: 18px 18px 22px;
+  display: flex;
+  flex-direction: column;
+  min-height: 256px;
+  padding: 24px;
+  overflow: hidden;
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--hairline);
-}
-
-.feature.wide { grid-column: span 3; }
-
-/* The two wide tiles show the feature instead of an icon. */
-.scene {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  height: 164px;
-  margin-bottom: 18px;
-  padding: 0 20px;
-  border-radius: 12px;
   font-size: 14px;
   line-height: 1.4;
 }
 
-.chat { gap: 10px; background: rgba(255, 255, 255, 0.03); }
-.chat span { max-width: 88%; padding: 9px 14px; border-radius: 18px; }
+.feature.wide { grid-column: span 4; }
+/* Without this the gradients and photos repeat under the border. */
+.feature[class*="tile-"] { background-origin: border-box; }
+
+.feature h2 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+.feature.wide h2 { font-size: 24px; }
+
+/* The chat is a picture of the assistant's window, cut off by the tile's bottom edge. */
+.tile-chat { background: linear-gradient(160deg, #2b2b30, #17171a 70%); }
+.tile-chat h2 { padding-right: 82px; }
+.assistants { position: absolute; top: 26px; right: 24px; display: flex; gap: 14px; }
+.assistants svg { width: 26px; height: 26px; fill: var(--text); }
+.assistants .claude { fill: #d97757; }
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+  margin: 26px auto -48px;
+  padding: 0 18px 62px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: #101012;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  pointer-events: none;
+}
+.chat-bar { display: flex; gap: 7px; margin: 0 -6px; padding: 11px 0 4px; }
+.chat-bar i { width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; }
+.chat-bar i:nth-child(2) { background: #febc2e; }
+.chat-bar i:nth-child(3) { background: #28c840; }
+.chat span { max-width: 88%; padding: 8px 13px; border-radius: 17px; }
 .chat .ask { align-self: flex-end; border-bottom-right-radius: 6px; background: #5b4bc4; color: #fff; }
 .chat .answer { align-self: flex-start; border-bottom-left-radius: 6px; background: #2a2a2e; color: var(--text); }
 
-.alerts {
-  align-items: center;
-  background:
-    radial-gradient(70% 90% at 10% 0%, rgba(120, 95, 240, 0.6), transparent 70%),
-    radial-gradient(60% 90% at 100% 100%, rgba(255, 150, 70, 0.4), transparent 70%),
-    #1b1640;
+.tile-workout { background: radial-gradient(90% 90% at 50% 100%, rgba(255, 150, 70, 0.22), transparent 80%), rgba(255, 255, 255, 0.04); }
+.workout { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: auto 0; }
+.workout b { font-weight: 500; }
+.workout .disk { display: grid; place-items: center; width: 116px; height: 116px; border-radius: 50%; background: rgba(255, 150, 70, 0.14); }
+.workout svg { width: 62px; height: 62px; overflow: visible; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.workout .torso { stroke-width: 3.4; }
+.workout .shiver { stroke-width: 1.3; opacity: 0; }
+.workout .floor { stroke-width: 1; opacity: 0.35; }
+.workout circle { fill: var(--accent); stroke: none; }
+
+/* The breath is one more ripple, seen at the photo's angle. */
+.tile-breath { justify-content: flex-end; background: #04201f url(/tile-water.webp) center / cover; }
+.tile-breath h2 { position: relative; }
+.breathing { position: absolute; inset: 0; }
+.breathing i { transform: scale(0.7); position: absolute; left: 50%; top: 50%; width: 240px; height: 86px; margin: -43px 0 0 -120px; border-radius: 50%; background: radial-gradient(closest-side, transparent 45%, rgba(130, 225, 230, 0.32) 94%, rgba(200, 245, 245, 0.75) 97%, transparent); }
+.breathing b { position: absolute; top: 24px; left: 24px; font-weight: 500; color: #a9d3d3; }
+.breathing b + b { opacity: 0; }
+/* The app's pace: four seconds in, six out. */
+@media (prefers-reduced-motion: no-preference) {
+  .breathing i { animation: breath 10s cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+  .breathing b { animation: breathe-in 10s linear infinite; }
+  .breathing b + b { animation-name: breathe-out; }
 }
+@keyframes breath { 0%, 100% { transform: scale(0.4); } 40% { transform: scale(1); } }
+@keyframes breathe-in { 0%, 40%, 100% { opacity: 0; } 2.5%, 37.5% { opacity: 1; } }
+@keyframes breathe-out { 0%, 40% { opacity: 0; } 42.5%, 97.5% { opacity: 1; } 100% { opacity: 0; } }
+
+.tile-alerts {
+  flex-direction: row;
+  align-items: center;
+  gap: 32px;
+  background:
+    radial-gradient(80% 120% at 100% 110%, rgba(70, 140, 255, 0.6), rgba(70, 140, 255, 0.22) 45%, transparent 80%),
+    #0e1a33;
+}
+/* One heading per notification, all in the same place. */
+.tile-alerts h2 { flex: 1; display: grid; align-items: center; }
+.tile-alerts h2 span { grid-area: 1 / 1; opacity: 0; transform: translateY(6px); transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out); }
+.tile-alerts h2 .is-current { opacity: 1; transform: none; transition-duration: 250ms; transition-delay: 80ms; }
+.alerts { flex: none; width: 330px; }
+
+/* Notifications lie on top of each other, as macOS stacks them. */
+.stack { position: relative; display: grid; margin-bottom: 16px; }
 
 .alert {
   position: relative;
+  grid-area: 1 / 1;
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
-  max-width: 330px;
-  margin-bottom: 16px;
   padding: 12px 14px;
   border-radius: 18px;
-  background: #2b2838;
+  background: #2a2d36;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  transform-origin: bottom;
+  transition: transform 250ms var(--ease-out), opacity 200ms var(--ease-out), background-color 200ms ease;
 }
-
-/* Two more notifications behind the first, as macOS stacks them. */
-.alert::before, .alert::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  height: 8px;
-  border-radius: 0 0 16px 16px;
-}
-.alert::before { left: 12px; right: 12px; background: #252231; }
-.alert::after { left: 24px; right: 24px; margin-top: 8px; background: #1f1c2b; }
+.alert[data-depth="0"] { z-index: 3; }
+.alert[data-depth="1"] { z-index: 2; background: #23262e; transform: translateY(8px) scale(0.93); }
+.alert[data-depth="2"] { z-index: 1; background: #1d2027; box-shadow: none; transform: translateY(16px) scale(0.86); }
+.alert.is-leaving { z-index: 4; background: #2a2d36; opacity: 0; transform: translateX(40%); }
+.alert.is-returning { opacity: 0; transform: translateY(12px) scale(0.82); transition: none; }
+.tile-alerts.is-instant :is(.alert, h2 span) { transition: none; }
 
 .alert img { border-radius: 9px; }
-.alert span { flex: 1; color: #d0ced8; }
+.alert span { flex: 1; color: #cdd0d8; }
 .alert b { display: block; color: var(--text); font-weight: 600; }
-.alert time { align-self: flex-start; font-size: 12px; color: #a5a2b3; }
+.alert time { position: absolute; top: 12px; right: 14px; font-size: 12px; color: #a2a7b3; }
 
-.feature .glyph {
-  display: grid;
+.alert-close {
+  position: absolute;
+  z-index: 5;
+  left: -7px;
+  top: -7px;
+  display: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  margin: 6px 6px 16px;
-  border-radius: 12px;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #474b57;
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out);
 }
-
-.feature .glyph svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-.feature h2 { margin: 0 6px; font-size: 17px; line-height: 1.3; font-weight: 600; }
-
-.feature p { margin: 6px 6px 0; font-size: 15px; line-height: 1.45; color: var(--text-secondary); }
-
+.js .alert-close { display: grid; }
+.alert-close::after { content: ""; position: absolute; inset: -11px; }
+.alert-close:active { transform: scale(0.95); }
+.alert-close:focus-visible { border-radius: 50%; }
+.alert-close svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+@media (hover: hover) {
+  .alert-close:hover { background: #585d6b; }
+}
 
 .desktop {
   grid-column: span 3;
@@ -569,6 +633,7 @@ footer a.icon { display: inline-flex; align-items: center; }
   .intro { padding: 24px 4px 40px; border: 0; background: none; }
   .intro img.icon { width: 64px; height: 64px; margin: 0 0 22px -6px; }
   .panel { margin: 6px auto 32px; }
+  .feature.wide h2 { font-size: 21px; }
   footer a { padding: 12px 0; }
   .doc { padding-top: 40px; }
   .brand { margin-bottom: 40px; }
@@ -584,7 +649,12 @@ footer a.icon { display: inline-flex; align-items: center; }
   .intro img.icon { width: 56px; height: 56px; margin-bottom: 18px; }
   .intro p { font-size: 18px; }
   .get { margin-top: 22px; }
-  .scene { padding: 0 14px; }
+  .feature { padding: 20px; }
+  .assistants { top: 21px; right: 20px; }
+  .breathing b { top: 20px; left: 20px; }
+  .tile-alerts { flex-direction: column; align-items: stretch; gap: 0; }
+  .tile-alerts h2 { flex: none; }
+  .alerts { width: auto; margin: auto 0; }
   .req .tip { left: auto; right: -24px; transform: none; }
 }
 
@@ -640,4 +710,8 @@ footer a.icon { display: inline-flex; align-items: center; }
   .breath, .ripple, .drop, .check, .done-line, .done-continue, .is-move .done-symbol .value { animation: none; }
   .menubar .ring { animation: none; }
   .js .feature { transform: none; transition: opacity 300ms ease; }
+  .alert { transition: opacity 200ms ease; }
+  .tile-alerts h2 span { transform: none; }
+  .alert.is-leaving { transform: none; }
+  .alert.is-returning { transform: translateY(16px) scale(0.86); }
 }
