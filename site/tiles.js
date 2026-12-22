@@ -38,7 +38,7 @@ addEventListener("DOMContentLoaded", () => {
   const shivers = workout.querySelectorAll(".shiver");
   const drawShivers = (time, seconds) => shivers.forEach((line, i) => {
     const visible = Math.min((time - 2 - i * 1.1) / 0.2, (seconds - time) / 0.2);
-    line.style.opacity = 0.8 * Math.min(1, Math.max(0, visible));
+    line.style.opacity = 0.55 * Math.min(1, Math.max(0, visible));
   });
 
   const hold = (pose, time, seconds) => {

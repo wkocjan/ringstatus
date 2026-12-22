@@ -222,7 +222,7 @@ main:has(.bento) { display: flex; flex-direction: column; justify-content: cente
 .workout .disk { display: grid; place-items: center; width: 116px; height: 116px; border-radius: 50%; background: rgba(255, 150, 70, 0.14); }
 .workout svg { width: 62px; height: 62px; overflow: visible; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .workout .torso { stroke-width: 3.4; }
-.workout .shiver { stroke-width: 1.3; opacity: 0; }
+.workout .shiver { stroke-width: 0.7; opacity: 0; }
 .workout .floor { stroke-width: 1; opacity: 0.35; }
 .workout circle { fill: var(--accent); stroke: none; }
 
